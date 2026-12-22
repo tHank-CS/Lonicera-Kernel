@@ -1,0 +1,30 @@
+# User-supplied inputs (stock images, extracted certificate) and build results
+/local/
+/workspace/
+/out/
+
+# Keys and signing material
+*.pem
+*.key
+*.pk8
+*.x509
+*.p12
+*.pfx
+*.jks
+*.keystore
+.env
+
+# Images, binaries, logs
+*.img
+*.ko
+*.zip
+*.tar
+*.tar.*
+*.bundle
+*.log
+Image
+Image.*
+vmlinux*
+
+__pycache__/
+*.pyc

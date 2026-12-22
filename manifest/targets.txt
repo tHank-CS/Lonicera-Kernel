@@ -1,0 +1,14 @@
+//common:kernel_aarch64
+//common:kernel_aarch64_config
+//common:kernel_aarch64_headers
+//common:kernel_aarch64_uapi_headers
+//common:kernel_aarch64_modules
+//common:kernel_aarch64_modules_install
+//common:kernel_aarch64_modules_staging_archive
+//common:kernel_aarch64_kmi_symbol_list
+//common:kernel_aarch64_raw_kmi_symbol_list
+//common:kernel_aarch64_unstripped_modules_archive
+//common:kernel_aarch64_ddk_headers_archive
+//common:kernel_aarch64_ci_target_mapping
+//common:gki_system_dlkm_modules_arm64
+//common:gki_aarch64_protected_modules

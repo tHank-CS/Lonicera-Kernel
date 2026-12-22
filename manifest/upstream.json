@@ -1,0 +1,222 @@
+{
+ "source": "Android CI build 16683816, target kernel_aarch64",
+ "branch": "common-android15-6.6-2026-01",
+ "projects": [
+  {
+   "path": "build/kernel",
+   "url": "https://android.googlesource.com/kernel/build",
+   "commit": "a4049bc9debc1f1aa10f5846911d2c8d655be8ee",
+   "tree": "4f1f1dfff4ce09358cf495edc547a41f7b24d5eb"
+  },
+  {
+   "path": "common",
+   "url": "https://android.googlesource.com/kernel/common",
+   "commit": "cfe96e1b603c6dbc4e916e54e30ef4b984326e0a",
+   "tree": "2a91b24e14b9da7aaaf153fd5a66ca7d324d6499"
+  },
+  {
+   "path": "common-modules/trusty",
+   "url": "https://android.googlesource.com/kernel/common-modules/trusty",
+   "commit": "98978dd77173b8b4ce131b29752a882913a9bac3",
+   "tree": "a9248fef41c9a1cd6669a8fe95fc1ead16adb02f"
+  },
+  {
+   "path": "common-modules/virtual-device",
+   "url": "https://android.googlesource.com/kernel/common-modules/virtual-device",
+   "commit": "211d96f861e1d6061ecb6bbe6e289ce8bf144290",
+   "tree": "0c5eb4f121671ca08e46ec6edff2c4ce8d10313d"
+  },
+  {
+   "path": "kernel/configs",
+   "url": "https://android.googlesource.com/kernel/configs",
+   "commit": "bd79f38685cf939ab836dd8ddd2e01506ccff47a",
+   "tree": "02b77e2a4c89e19179030f72105d2d9c9e554b97"
+  },
+  {
+   "path": "prebuilts/kernel-build-tools",
+   "url": "https://android.googlesource.com/kernel/prebuilts/build-tools",
+   "commit": "b46264b70e3cdf70d08c9ae2df6ea3002b242ebc",
+   "tree": "5b038078deabb559e2dc392510385db6fb5838c4"
+  },
+  {
+   "path": "build/bazel_common_rules",
+   "url": "https://android.googlesource.com/platform/build/bazel_common_rules",
+   "commit": "9530bee133971f25758a2e1085755200999ca1bf",
+   "tree": "62adeeb2125f7e9bcd554528d55b38280e776b8a"
+  },
+  {
+   "path": "external/bazel-skylib",
+   "url": "https://android.googlesource.com/platform/external/bazel-skylib",
+   "commit": "6b103c40d8113f001475d5e13672922ef2aa0e5a",
+   "tree": "ff4f2948d51ace255426885412990bc9489474cb"
+  },
+  {
+   "path": "external/bazelbuild-apple_support",
+   "url": "https://android.googlesource.com/platform/external/bazelbuild-apple_support",
+   "commit": "f6003e1e3763f8aad9fb9acae79cfa5fff9ae988",
+   "tree": "e2c4bbeb184f0be8b3b7b1603fc3f5f5110234cc"
+  },
+  {
+   "path": "external/bazelbuild-bazel-central-registry",
+   "url": "https://android.googlesource.com/platform/external/bazelbuild-bazel-central-registry",
+   "commit": "7018452ffac4fc070b29d5c5c872bac3c746a06a",
+   "tree": "ba37a3bec581b913ab4e651ca177ba0205d21358"
+  },
+  {
+   "path": "external/bazelbuild-platforms",
+   "url": "https://android.googlesource.com/platform/external/bazelbuild-platforms",
+   "commit": "04d937168075c80205c96f31752000e9de759adb",
+   "tree": "52f475abdac0c030d9740f8a6d333456d693dd15"
+  },
+  {
+   "path": "external/bazelbuild-rules_cc",
+   "url": "https://android.googlesource.com/platform/external/bazelbuild-rules_cc",
+   "commit": "5d626dcf48e0e97933b48456a86966971799c9e9",
+   "tree": "84236306d9322ff9cc3d3fbd45bbf1391c4250e2"
+  },
+  {
+   "path": "external/bazelbuild-rules_java",
+   "url": "https://android.googlesource.com/platform/external/bazelbuild-rules_java",
+   "commit": "8e548c7053dffd1717d565f0409a88992f401da1",
+   "tree": "bbcbc6947dcfb0db5620b5551499cd6c21befd61"
+  },
+  {
+   "path": "external/bazelbuild-rules_license",
+   "url": "https://android.googlesource.com/platform/external/bazelbuild-rules_license",
+   "commit": "f578df4fd057ffe2023728444759535685631548",
+   "tree": "39314478665e3c080e3df6fe4a97609182f089b5"
+  },
+  {
+   "path": "external/bazelbuild-rules_pkg",
+   "url": "https://android.googlesource.com/platform/external/bazelbuild-rules_pkg",
+   "commit": "f91631bcb97956f7bdf4cdf7523d5d2e63f85b5c",
+   "tree": "ff0382b606ff284a465fb620254e4cae9c25b734"
+  },
+  {
+   "path": "external/bazelbuild-rules_python",
+   "url": "https://android.googlesource.com/platform/external/bazelbuild-rules_python",
+   "commit": "f71847ac898655b67634bb14e77a7408c4fb5e00",
+   "tree": "a701fe110ba2e4dac2a58ff41f705fcb99575cb1"
+  },
+  {
+   "path": "external/libcap",
+   "url": "https://android.googlesource.com/platform/external/libcap",
+   "commit": "8729338c078737da57a8b63ee88016799dfb4cdb",
+   "tree": "c080b93bec7b3f5843b1a7008f2abededb27ffe1"
+  },
+  {
+   "path": "external/libcap-ng",
+   "url": "https://android.googlesource.com/platform/external/libcap-ng",
+   "commit": "2bcc92ae19481dd2b8d3ce3abdfbbee49261abe6",
+   "tree": "6a6715c842555e8921762be034c29526ce8edfa8"
+  },
+  {
+   "path": "external/lz4",
+   "url": "https://android.googlesource.com/platform/external/lz4",
+   "commit": "124599333514066524f55f5f41fbf0d46212e598",
+   "tree": "3ea9be4f6e085b404fa4c96e7c47ac973a6b2b46"
+  },
+  {
+   "path": "external/pigz",
+   "url": "https://android.googlesource.com/platform/external/pigz",
+   "commit": "9bc9fa17d499ddde88b77820f6d063e16c0cdd42",
+   "tree": "4518a732625ae080b8656fcc05ecb46779fb5eb3"
+  },
+  {
+   "path": "external/python/absl-py",
+   "url": "https://android.googlesource.com/platform/external/python/absl-py",
+   "commit": "9ae5a78fc57c3cd539398373ae39601a8b923e62",
+   "tree": "43142271eee9dca918030c3217fdcc1f4c9f5318"
+  },
+  {
+   "path": "external/toybox",
+   "url": "https://android.googlesource.com/platform/external/toybox",
+   "commit": "91f90361fc563025e6d152d68d2072109500d602",
+   "tree": "217fde674e180888708363dd2af335465fb0064e"
+  },
+  {
+   "path": "common-modules/virtio-media",
+   "url": "https://android.googlesource.com/platform/external/virtio-media",
+   "commit": "9b36409c9bc97ca7411751185f7139f05ac990ca",
+   "tree": "950a8fa2d737a9bc1b2a918d6ce1b68efb060097"
+  },
+  {
+   "path": "external/zlib",
+   "url": "https://android.googlesource.com/platform/external/zlib",
+   "commit": "b34cd2e4371556e913ad9801a924a891c74d1463",
+   "tree": "ad4c8da28e495ff4c306bc3b4cca6070dbe3e1a3"
+  },
+  {
+   "path": "external/zopfli",
+   "url": "https://android.googlesource.com/platform/external/zopfli",
+   "commit": "36c79f00e5229800d2aaa13fc42c301ec8ef1153",
+   "tree": "e0025a0ae967935ec8c3f00af7f9bae5dab5b6c0"
+  },
+  {
+   "path": "prebuilts/build-tools",
+   "url": "https://android.googlesource.com/platform/prebuilts/build-tools",
+   "commit": "bfa65e7422cc88dc64ef3ca224daf214a77fb4d5",
+   "tree": "9a909ef225d121939c77772c05f523d3bc630e66"
+  },
+  {
+   "path": "prebuilts/clang-tools",
+   "url": "https://android.googlesource.com/platform/prebuilts/clang-tools",
+   "commit": "1634c6a556d1f2c24897bf74156c6449486e8941",
+   "tree": "db385056c0bcb5e3cf89e79e86a3256ee376b297"
+  },
+  {
+   "path": "prebuilts/clang/host/linux-x86",
+   "url": "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86",
+   "commit": "62dc563017359bca29c4a08f5f27d8ecae763462",
+   "tree": "a5ba2fe51e2ddf428e12b9bc013e9e96c0521d15"
+  },
+  {
+   "path": "prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8",
+   "url": "https://android.googlesource.com/platform/prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8",
+   "commit": "739d8a41b6096d384338a62995a04739aff8693d",
+   "tree": "6db9c90992138349f32e8e29d2a7207dd87cea58"
+  },
+  {
+   "path": "prebuilts/jdk/jdk11",
+   "url": "https://android.googlesource.com/platform/prebuilts/jdk/jdk11",
+   "commit": "c6c90521b7c317f13d41bbd9336a8d45ee202cec",
+   "tree": "249e8598ff73ce2f54f3aef21a5eac1b4cbbf738"
+  },
+  {
+   "path": "prebuilts/rust",
+   "url": "https://android.googlesource.com/platform/prebuilts/rust",
+   "commit": "442511af884f074018466f85b4daadd4b0ac0050",
+   "tree": "8bf39798c928f272ca88658a9bf5e089f22a01d5"
+  },
+  {
+   "path": "tools/mkbootimg",
+   "url": "https://android.googlesource.com/platform/system/tools/mkbootimg",
+   "commit": "f5c284e8998dd8a085cf027bb518b6c2b84cf744",
+   "tree": "f4914bb90e8c68de25f0fabb021e00fc126b73b2"
+  },
+  {
+   "path": "prebuilts/ndk-r26",
+   "url": "https://android.googlesource.com/toolchain/prebuilts/ndk/r26",
+   "commit": "abad5cbde7eb9684e37d7569810743a8a34826af",
+   "tree": "d2deeb7f53b4f98de8f738f572d213ba1f7e37d8"
+  }
+ ],
+ "links": [
+  {
+   "path": "tools/bazel",
+   "target": "build/kernel/kleaf/bazel.sh"
+  },
+  {
+   "path": "WORKSPACE",
+   "target": "build/kernel/kleaf/bazel.WORKSPACE"
+  },
+  {
+   "path": "MODULE.bazel",
+   "target": "build/kernel/kleaf/bzlmod/bazel.MODULE.bazel"
+  },
+  {
+   "path": "WORKSPACE.bzlmod",
+   "target": "build/kernel/kleaf/bzlmod/bazel.WORKSPACE.bzlmod"
+  }
+ ]
+}
