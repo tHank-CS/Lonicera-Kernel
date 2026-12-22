@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
 """Compare a build with the F1.3 reference.
 
   compare.py BUILD_DIR [--reference DIR]

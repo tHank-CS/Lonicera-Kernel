@@ -1,0 +1,18 @@
+# Contributing
+
+Lonicera is a personal project for the OnePlus 13T, maintained in spare time. Changes go through pull requests, and replies may take a while. The issue tracker is turned off.
+
+## Making a change
+
+1. Start from the `dev` branch. `main` holds versions that have been tested on the phone.
+2. Create a workspace with `scripts/sync.py` and `scripts/apply.py`, then change and commit the source there.
+3. Run `scripts/export.py WORKSPACE` to update the patches.
+4. Open a pull request against `dev`.
+
+Keep one topic per commit, and state where the code comes from and its license. The existing patches show the format.
+
+New kernel code, scripts and documentation are GPL-2.0-only, and source files start with an SPDX line. Changes to the build system in `patches/build-kernel` stay under Apache-2.0. Add a `Signed-off-by:` line to certify the [Developer Certificate of Origin](https://developercertificate.org/).
+
+## Test results
+
+Test results can be added to a pull request. Include the device, system version, Lonicera version and what you tested. Remove serial numbers and personal data from logs. Keep keys and stock firmware out of commits and attachments.

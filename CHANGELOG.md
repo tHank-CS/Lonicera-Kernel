@@ -1,0 +1,28 @@
+# Changelog
+
+Dates are build dates. This repository starts with F1.3. Earlier versions are listed for background.
+
+## F1.3 "Solstice" — 2026-12-22
+
+- HMBIRD: two-level queue timeouts, extreme-load handling, target CPU swapping, light and real-time task classification, and the `uclamp_ctrl` request path, following the behaviour of the stock 17.0.2.300 kernel.
+- HMBIRD: private structure layout matches the stock kernel.
+- New read-only statistics in `/proc/hmbird_sched/f13_stats`.
+- First version installed to `boot_a`.
+
+## F1.2.fix1 rev1 — 2026-12-22
+
+- Fixed balance callbacks left pending when a runqueue is unlocked during a scheduler switch. F1.2 printed a warning (`sched.h:1663`) in that case.
+
+## F1.2.fix1 — 2026-12-22
+
+- Diagnostic build for the F1.2 warning.
+
+## F1.2 — 2026-12-22
+
+- Added the HMBIRD scheduling class with the interfaces expected by the stock ES4G and SCX modules.
+
+## F1.1 and earlier — 2026-12-21 to 2026-12-22
+
+- F1.1: SUSFS v2.4.0 added.
+- F1.0: FinaSU v2.1.1 built in.
+- F0.9: Plain GKI kernel that accepts the stock signed modules.

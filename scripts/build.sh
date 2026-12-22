@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-only
 # Build a patched workspace: build.sh WORKSPACE [MAKE_JOBS]
 # Uses only the pinned toolchain in the workspace plus the host tools listed in
 # docs/BUILD.md. Logs go to WORKSPACE/out/lonicera-logs/.

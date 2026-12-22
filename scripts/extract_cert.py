@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
 """Extract the stock GKI module signing certificate from your own stock boot image.
 
   extract_cert.py STOCK_BOOT_IMG

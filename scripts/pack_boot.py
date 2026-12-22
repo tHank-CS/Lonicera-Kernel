@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
 """Put a kernel Image into a copy of the stock boot image.
 
   pack_boot.py STOCK_BOOT_IMG IMAGE OUTPUT

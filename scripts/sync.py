@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
 """Fetch the pinned upstream projects into a new workspace.
 
   sync.py WORKSPACE [--mirror DIR] [--jobs N]

@@ -5,8 +5,8 @@ include/linux/susfs.h and include/linux/susfs_def.h unmodified.
 
 Origin: https://gitlab.com/simonpunk/susfs4ksu (branch gki-android15-6.6)
 Commit: ec03d0c73b821afa1d5037d6d493216f59744fcb
-License: UNCONFIRMED. The repository ships a GPL-3.0 LICENSE file and these
- files carry no SPDX tag. See docs/LICENSING.md before redistributing.
+License: GPL-3.0, from the LICENSE file of the upstream repository. The files
+ carry no SPDX tag. See docs/LICENSING.md before distributing kernel binaries.
 ---
 diff --git a/block/ioprio.c b/block/ioprio.c
 index b5a942519a797ceab4729231dd7c673e50ab0613..16e3d6f97c3bcc42519358d66466394d6414213c 100644
