@@ -1,0 +1,23 @@
+{
+ "version": "F1.3",
+ "codename": "Solstice",
+ "built_utc": "2026-12-22T11:26:36Z",
+ "build": "local-a43-f1.3-20261222112636-0eaeb127f433286c",
+ "gnu_build_id": "17cea8a53370d15e25f62c75ce6967a301929750",
+ "kernel_release": "6.6.118-android15-8-vulpisfoglia-4k",
+ "boot_image": {
+  "sha256": "49f2ffaf71e19818f5615a41e9086bc3c807ef85d14ed957582269f5752e3bb6",
+  "bytes": 100663296,
+  "note": "stock 17.0.2.300 boot container with this Image; not distributed"
+ },
+ "sha256": {
+  "Image": "0eaeb127f433286c8ab94ad1aeb8894acd07c72c5b06e4764fe56b908d7bf09f",
+  ".config": "b5fb5472265c89ff6baf7561bbeace025b4415604927bbdffd84689f8f35a170",
+  "kernel.release": "5587b62bcdd97a75762e9a9e268f5bf37e4a4b6512754629158bb8b52ac38879",
+  "Module.symvers": "bc9f9f908599bf963c06dc65e819c42a498c4d498c416d8cf46c539416fe54b7",
+  "modules.builtin": "614e7340c68198d7370986e931a86b5ed42d2aea525d33fb3e8af4429b3de4f4",
+  "modules.builtin.modinfo": "45659f25c62dc25effabe11d4a4ff296382a2199500689be3f6d28643cc8ca89",
+  "abi_symbollist": "b7d3cf846860db618635c10581e7d707e61a94eadcb82ec8a6bb751aad211c53",
+  "gki_aarch64_protected_modules": "99c6673e42caa89696ae8f93fa97416b2c781c2982ef987df07b05a0285cb378"
+ }
+}
