@@ -1,0 +1,239 @@
+sched/hmbird: finish pending balance callbacks on unlock (F1.2.fix1 rev1)
+
+License: GPL-2.0-only
+---
+diff --git a/kernel/sched/hmbird.h b/kernel/sched/hmbird.h
+index 493b2d0f563c017771efb5f9864dd7b88aca1ab7..9a2698dd5d310063a3b3a9126432ef26408cdea2 100644
+--- a/kernel/sched/hmbird.h
++++ b/kernel/sched/hmbird.h
+@@ -251,6 +251,9 @@ hmbird_sched_change_guard_init(struct rq *rq, struct task_struct *p, int flags);
+ 
+ extern void hmbird_sched_change_guard_fini(struct hmbird_sched_change_guard *cg, int flags);
+ 
++/* r43 core.c provides the existing one-argument SMP helper. */
++void __balance_callbacks(struct rq *rq);
++
+ #define SCHED_CHANGE_BLOCK(__rq, __p, __flags)				\
+ 	for (struct hmbird_sched_change_guard __cg =			\
+ 			hmbird_sched_change_guard_init(__rq, __p, __flags);			\
+diff --git a/kernel/sched/hmbird/hmbird.c b/kernel/sched/hmbird/hmbird.c
+index cf3f49c5af6972118bbb76544bfcbc2a754c0b52..c827950307045d635a49ce75b74ee8ae3d32c3f0 100644
+--- a/kernel/sched/hmbird/hmbird.c
++++ b/kernel/sched/hmbird/hmbird.c
+@@ -1672,6 +1672,43 @@ static void hmbird_task_iter_init(struct hmbird_task_iter *iter)
+ 	iter->locked = NULL;
+ }
+ 
++/*
++ * Like upstream sched_ext (53439363c0a1), finish class-change callbacks
++ * before releasing this task's rq. r43's __balance_callbacks() does not
++ * manage the pin. A callback can drop and reacquire the original rq lock;
++ * do not look up the task's rq again or reuse its scheduling state.
++ */
++static void hmbird_task_iter_rq_unlock(struct hmbird_task_iter *iter)
++{
++	struct task_struct *p = iter->locked;
++	struct balance_callback *head;
++	struct rq *rq;
++	bool ran;
++
++	if (!p)
++		return;
++
++	rq = iter->rq;
++	lockdep_assert_held(&hmbird_tasks_lock);
++	lockdep_assert_held(&p->pi_lock);
++	lockdep_assert_rq_held(rq);
++	hbcb_before_balance(rq, p);
++
++	/* The persistent hotplug callback belongs to __schedule(). */
++	head = rq->balance_callback;
++	ran = head && head != &balance_push_callback;
++	if (unlikely(ran)) {
++		rq_unpin_lock(rq, &iter->rf);
++		__balance_callbacks(rq);
++		rq_repin_lock(rq, &iter->rf);
++	}
++
++	/* One batch only. A new callback may have arrived while unlocked. */
++	hbcb_after_balance(rq, ran);
++	task_rq_unlock(rq, p, &iter->rf);
++	iter->locked = NULL;
++}
++
+ /**
+  * hmbird_task_iter_exit - Exit a task iterator
+  * @iter: iterator to exit
+@@ -1686,11 +1723,7 @@ static void hmbird_task_iter_exit(struct hmbird_task_iter *iter)
+ 
+ 	lockdep_assert_held(&hmbird_tasks_lock);
+ 
+-	if (iter->locked) {
+-		hbcb_leave(iter->rq, iter->locked);
+-		task_rq_unlock(iter->rq, iter->locked, &iter->rf);
+-		iter->locked = NULL;
+-	}
++	hmbird_task_iter_rq_unlock(iter);
+ 
+ 	if (list_empty(cursor))
+ 		return;
+@@ -1755,11 +1788,7 @@ hmbird_task_iter_next_filtered_locked(struct hmbird_task_iter *iter)
+ {
+ 	struct task_struct *p;
+ 
+-	if (iter->locked) {
+-		hbcb_leave(iter->rq, iter->locked);
+-		task_rq_unlock(iter->rq, iter->locked, &iter->rf);
+-		iter->locked = NULL;
+-	}
++	hmbird_task_iter_rq_unlock(iter);
+ 
+ 	p = hmbird_task_iter_next_filtered(iter);
+ 	if (!p)
+diff --git a/kernel/sched/hmbird/hmbird_balance_diag.h b/kernel/sched/hmbird/hmbird_balance_diag.h
+index 7321f0bc765dd1874c1a6005c30072c7dedf0389..9f07dcab792c590ed2b0e77080df5314e08399a2 100644
+--- a/kernel/sched/hmbird/hmbird_balance_diag.h
++++ b/kernel/sched/hmbird/hmbird_balance_diag.h
+@@ -100,7 +100,9 @@ struct hbcb_sample {
+ 	struct hbcb_path path;
+ 	unsigned int step, prev_step, prev_shape, rt_after, policy;
+ 	int cpu, rq_cpu, tid, tgid, prio, queued, running, dl_after;
+-	u64 ns;
++	u64 ns, post_ns;
++	unsigned int after;
++	bool ran;
+ 	const char *new_class;
+ 	char comm[TASK_COMM_LEN];
+ };
+@@ -112,6 +114,7 @@ struct hbcb_sample {
+  */
+ static struct {
+ 	unsigned int seq, step, changed, incoming, outgoing, nchange, ncarry;
++	unsigned int ran, cleared, residual, push_skip, push_after;
+ 	bool enable, active;
+ 	int actor;
+ 	struct hbcb_path path;
+@@ -133,11 +136,16 @@ static void hbcb_begin(bool enable)
+ 	hbcb_diag.outgoing = 0;
+ 	hbcb_diag.nchange = 0;
+ 	hbcb_diag.ncarry = 0;
++	hbcb_diag.ran = 0;
++	hbcb_diag.cleared = 0;
++	hbcb_diag.residual = 0;
++	hbcb_diag.push_skip = 0;
++	hbcb_diag.push_after = 0;
+ 	memset(hbcb_diag.prev, 0, sizeof(hbcb_diag.prev));
+ 	hbcb_diag.active = true;
+ }
+ 
+-/* The task iterator holds pi_lock and rq->lock until hbcb_leave(). */
++/* The task iterator holds pi_lock and rq->lock through hbcb_before_balance(). */
+ static void hbcb_enter(struct rq *rq, struct task_struct *p)
+ {
+ 	struct hbcb_path *path = &hbcb_diag.path;
+@@ -201,7 +209,8 @@ static void hbcb_capture(struct hbcb_sample *s, struct rq *rq, struct task_struc
+ 	s->comm[i] = '\0';
+ }
+ 
+-static void hbcb_leave(struct rq *rq, struct task_struct *p)
++/* Keep the control build's OUT, task and counter snapshots before dispatch. */
++static void hbcb_before_balance(struct rq *rq, struct task_struct *p)
+ {
+ 	struct hbcb_path *path = &hbcb_diag.path;
+ 	unsigned int entry = path->shape[HBCB_LOCKED];
+@@ -223,8 +232,48 @@ static void hbcb_leave(struct rq *rq, struct task_struct *p)
+ 		if (hbcb_diag.nchange < ARRAY_SIZE(hbcb_diag.changes))
+ 			hbcb_capture(&hbcb_diag.changes[hbcb_diag.nchange++], rq, p);
+ 	}
++}
++
++/* Each of the two bounded buffers can capture this step at most once. */
++static void hbcb_pair(struct hbcb_sample *s, bool ran, unsigned int after, u64 ns)
++{
++	if (s->step != hbcb_diag.step)
++		return;
++
++	s->ran = ran;
++	s->after = after;
++	s->post_ns = ns;
++}
++
++/* Only sample the original rq here. The task may have migrated. */
++static void hbcb_after_balance(struct rq *rq, bool ran)
++{
++	struct hbcb_path *path = &hbcb_diag.path;
++	unsigned int after = ran ? hbcb_shape(rq) : path->last;
++	int cpu = cpu_of(rq);
++
++	if (ran) {
++		hbcb_diag.ran++;
++		if (!after)
++			hbcb_diag.cleared++;
++		else if (after == HBCB_HOTPLUG)
++			hbcb_diag.push_after++;
++		else
++			hbcb_diag.residual++;
++	} else if (path->last == HBCB_HOTPLUG) {
++		hbcb_diag.push_skip++;
++	}
++
++	if (path->changed || ran) {
++		u64 ns = sched_clock();
++
++		if (hbcb_diag.nchange)
++			hbcb_pair(&hbcb_diag.changes[hbcb_diag.nchange - 1], ran, after, ns);
++		if (hbcb_diag.ncarry)
++			hbcb_pair(&hbcb_diag.carries[hbcb_diag.ncarry - 1], ran, after, ns);
++	}
+ 	hbcb_diag.prev[cpu].step = hbcb_diag.step;
+-	hbcb_diag.prev[cpu].shape = path->last;
++	hbcb_diag.prev[cpu].shape = after;
+ }
+ 
+ static void hbcb_emit(const struct hbcb_sample *s, const char *type)
+@@ -237,7 +286,7 @@ static void hbcb_emit(const struct hbcb_sample *s, const char *type)
+ 			"actor=%d tid=%d tgid=%d comm=%s class=%s>%s policy=%u prio=%d "
+ 			"queued=%d running=%d rt=%u>%u dl_ov=%d>%d prev=%u/%x "
+ 			"visited=%x changed=%x in=%x prep=%x guard=%x from=%x to=%x prio_cb=%x out=%x "
+-			"entry_cb=%s exit_cb=%s\n",
++			"entry_cb=%s exit_cb=%s rev=1 ran=%u after=%x after_cb=%s post_ns=%llu\n",
+ 			hbcb_diag.seq, hbcb_diag.enable ? "on" : "off", type,
+ 			s->step, p->carry_ns, s->ns, s->cpu, s->rq_cpu, hbcb_diag.actor,
+ 			s->tid, s->tgid, s->comm, p->old_class, s->new_class,
+@@ -246,7 +295,8 @@ static void hbcb_emit(const struct hbcb_sample *s, const char *type)
+ 			s->prev_step, s->prev_shape, p->visited, p->changed,
+ 			v[HBCB_LOCKED], v[HBCB_PREP], v[HBCB_GUARD], v[HBCB_FROM],
+ 			v[HBCB_TO], v[HBCB_PRIO], v[HBCB_OUT],
+-			hbcb_head_name(v[HBCB_LOCKED]), hbcb_head_name(v[HBCB_OUT]));
++			hbcb_head_name(v[HBCB_LOCKED]), hbcb_head_name(v[HBCB_OUT]),
++			(unsigned int)s->ran, s->after, hbcb_head_name(s->after), s->post_ns);
+ }
+ 
+ /* IRQs restored, outside both the rq and task list spinlocks. */
+@@ -259,12 +309,14 @@ static void hbcb_report(bool rollback)
+ 	hbcb_diag.active = false;
+ 	printk_deferred(KERN_INFO "hmbird_cb seq=%u dir=%s type=summary actor=%d rollback=%u steps=%u "
+ 			"changed=%u incoming=%u outgoing=%u saved=%u carry_saved=%u "
+-			"change_omitted=%u carry_omitted=%u\n",
++			"change_omitted=%u carry_omitted=%u rev=1 ran=%u cleared=%u residual=%u "
++			"push_skip=%u push_after=%u\n",
+ 			hbcb_diag.seq, hbcb_diag.enable ? "on" : "off", hbcb_diag.actor,
+ 			(unsigned int)rollback, hbcb_diag.step, hbcb_diag.changed,
+ 			hbcb_diag.incoming, hbcb_diag.outgoing,
+ 			hbcb_diag.nchange, hbcb_diag.ncarry, hbcb_diag.changed - hbcb_diag.nchange,
+-			hbcb_diag.incoming - hbcb_diag.ncarry);
++			hbcb_diag.incoming - hbcb_diag.ncarry, hbcb_diag.ran, hbcb_diag.cleared,
++			hbcb_diag.residual, hbcb_diag.push_skip, hbcb_diag.push_after);
+ 	for (i = 0; i < hbcb_diag.nchange; i++)
+ 		hbcb_emit(&hbcb_diag.changes[i], "change");
+ 	for (i = 0; i < hbcb_diag.ncarry; i++)
+@@ -274,7 +326,8 @@ static void hbcb_report(bool rollback)
+ static inline void hbcb_begin(bool enable) { }
+ static inline void hbcb_enter(struct rq *rq, struct task_struct *p) { }
+ static inline void hbcb_mark(struct rq *rq, enum hbcb_stage stage) { }
+-static inline void hbcb_leave(struct rq *rq, struct task_struct *p) { }
++static inline void hbcb_before_balance(struct rq *rq, struct task_struct *p) { }
++static inline void hbcb_after_balance(struct rq *rq, bool ran) { }
+ static inline void hbcb_report(bool rollback) { }
+ #endif
+ #endif /* _HMBIRD_BALANCE_DIAG_H */

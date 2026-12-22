@@ -1,0 +1,17 @@
+kleaf: set the unstamped local version of kernel_aarch64
+
+License: Apache-2.0
+---
+diff --git a/kleaf/impl/stamp.bzl b/kleaf/impl/stamp.bzl
+index 6e6883f97598dae6280a9e61faf2ba4d1490fedf..e95cb59fe5205dce5082d44bd10b29c8c69f53f5 100644
+--- a/kleaf/impl/stamp.bzl
++++ b/kleaf/impl/stamp.bzl
+@@ -59,7 +59,7 @@ def _write_localversion(ctx):
+         stable_scmversion_cmd = _get_status_at_path(ctx, "STABLE_SCMVERSIONS", '"${KERNEL_DIR}"')
+     else:
+         inputs = []
+-        stable_scmversion_cmd = "echo '-maybe-dirty'"
++        stable_scmversion_cmd = "echo '-vulpisfoglia'" if ctx.label.package == "common" and ctx.label.name == "kernel_aarch64_config" else "echo '-maybe-dirty'"
+ 
+     transitive_inputs = [ctx.attr.env[KernelEnvInfo].inputs]
+     tools = ctx.attr.env[KernelEnvInfo].tools

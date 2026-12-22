@@ -1,0 +1,14 @@
+{
+ "common": {
+  "patches": "common",
+  "base": "cfe96e1b603c6dbc4e916e54e30ef4b984326e0a",
+  "count": 10,
+  "tree": "6343568856099829e77e92921cfe1ba1027a3a56"
+ },
+ "build/kernel": {
+  "patches": "build-kernel",
+  "base": "a4049bc9debc1f1aa10f5846911d2c8d655be8ee",
+  "count": 2,
+  "tree": "d2757bfebd9611a549c15080ecb676e154158017"
+ }
+}

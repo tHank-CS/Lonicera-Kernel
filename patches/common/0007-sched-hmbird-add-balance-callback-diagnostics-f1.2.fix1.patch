@@ -1,0 +1,417 @@
+sched/hmbird: add balance callback diagnostics (F1.2.fix1)
+
+License: GPL-2.0-only
+---
+diff --git a/kernel/sched/hmbird/hmbird.c b/kernel/sched/hmbird/hmbird.c
+index 7c25fc3b9fd3360bde396bda9443cf4ddf5f13ed..cf3f49c5af6972118bbb76544bfcbc2a754c0b52 100644
+--- a/kernel/sched/hmbird/hmbird.c
++++ b/kernel/sched/hmbird/hmbird.c
+@@ -16,6 +16,7 @@
+ #include "hmbird_sched.h"
+ #include "hmbird_util_track.h"
+ #include <linux/sched/hmbird_proc_val.h>
++#include "hmbird_balance_diag.h"
+ 
+ #define CLUSTER_SEPARATE
+ 
+@@ -60,12 +61,17 @@ static inline void check_class_changed(struct rq *rq, struct task_struct *p,
+ 							int oldprio)
+ {
+ 	if (prev_class != p->sched_class) {
+-		if (prev_class->switched_from)
++		if (prev_class->switched_from) {
+ 			prev_class->switched_from(rq, p);
++			hbcb_mark(rq, HBCB_FROM);
++		}
+ 
+ 		p->sched_class->switched_to(rq, p);
+-	} else if (oldprio != p->prio || dl_task(p))
++		hbcb_mark(rq, HBCB_TO);
++	} else if (oldprio != p->prio || dl_task(p)) {
+ 		p->sched_class->prio_changed(rq, p, oldprio);
++		hbcb_mark(rq, HBCB_PRIO);
++	}
+ }
+ 
+ /*
+@@ -1681,6 +1687,7 @@ static void hmbird_task_iter_exit(struct hmbird_task_iter *iter)
+ 	lockdep_assert_held(&hmbird_tasks_lock);
+ 
+ 	if (iter->locked) {
++		hbcb_leave(iter->rq, iter->locked);
+ 		task_rq_unlock(iter->rq, iter->locked, &iter->rf);
+ 		iter->locked = NULL;
+ 	}
+@@ -1749,6 +1756,7 @@ hmbird_task_iter_next_filtered_locked(struct hmbird_task_iter *iter)
+ 	struct task_struct *p;
+ 
+ 	if (iter->locked) {
++		hbcb_leave(iter->rq, iter->locked);
+ 		task_rq_unlock(iter->rq, iter->locked, &iter->rf);
+ 		iter->locked = NULL;
+ 	}
+@@ -1758,6 +1766,7 @@ hmbird_task_iter_next_filtered_locked(struct hmbird_task_iter *iter)
+ 		return NULL;
+ 
+ 	iter->rq = task_rq_lock(p, &iter->rf);
++	hbcb_enter(iter->rq, p);
+ 	iter->locked = p;
+ 	return p;
+ }
+@@ -3707,6 +3716,7 @@ static void hmbird_ops_disable_workfn(struct kthread_work *work)
+ 	hmbird_switch_log(HMBIRD_RQ_SWITCH_BEGIN, 0, 0, "");
+ 	spin_lock_irq(&hmbird_tasks_lock);
+ 	atomic_set(&__hmbird_ops_enabled, false);
++	hbcb_begin(false);
+ 	hmbird_task_iter_init(&sti);
+ 	while ((p = hmbird_task_iter_next_filtered_locked(&sti))) {
+ 		const struct sched_class *old_class = p->sched_class;
+@@ -3715,6 +3725,7 @@ static void hmbird_ops_disable_workfn(struct kthread_work *work)
+ 
+ 		update_rq_clock(rq);
+ 
++		hbcb_mark(rq, HBCB_PREP);
+ 		SCHED_CHANGE_BLOCK(rq, p, DEQUEUE_SAVE | DEQUEUE_MOVE |
+ 					DEQUEUE_NOCLOCK) {
+ 			get_hmbird_ts(p)->slice = min_t(u64,
+@@ -3723,6 +3734,7 @@ static void hmbird_ops_disable_workfn(struct kthread_work *work)
+ 			__setscheduler_prio(p, p->prio);
+ 		}
+ 
++		hbcb_mark(rq, HBCB_GUARD);
+ 		if (alive)
+ 			check_class_changed(task_rq(p), p, old_class, p->prio);
+ 
+@@ -3746,6 +3758,7 @@ static void hmbird_ops_disable_workfn(struct kthread_work *work)
+ 	WARN_ON_ONCE(hmbird_ops_set_enable_state(HMBIRD_OPS_DISABLED) !=
+ 		HMBIRD_OPS_DISABLING);
+ 
++	hbcb_report(false);
+ 	mutex_unlock(&hmbird_ops_enable_mutex);
+ 
+ 	hmbird_switch_log(HMBIRD_DISABLED, 1, 0, "");
+@@ -3947,6 +3960,7 @@ static int hmbird_ops_enable(void *unused)
+ 	 * hmbird_tasks_lock.
+ 	 */
+ 	hmbird_switch_log(HMBIRD_RQ_SWITCH_BEGIN, 0, 1, "");
++	hbcb_begin(true);
+ 	hmbird_task_iter_init(&sti);
+ 	while ((p = hmbird_task_iter_next_filtered_locked(&sti))) {
+ 		if (READ_ONCE(p->__state) != TASK_DEAD) {
+@@ -3957,12 +3971,14 @@ static int hmbird_ops_enable(void *unused)
+ 			set_systemui_thread_pid(p);
+ 			update_rq_clock(rq);
+ 
++			hbcb_mark(rq, HBCB_PREP);
+ 			SCHED_CHANGE_BLOCK(rq, p, DEQUEUE_SAVE | DEQUEUE_MOVE |
+ 						DEQUEUE_NOCLOCK) {
+ 				hmbird_ops_enable_task(p);
+ 				__setscheduler_prio(p, p->prio);
+ 			}
+ 
++			hbcb_mark(rq, HBCB_GUARD);
+ 			check_class_changed(task_rq(p), p, old_class, p->prio);
+ 		} else {
+ 			hmbird_ops_disable_task(p);
+@@ -3981,6 +3997,7 @@ static int hmbird_ops_enable(void *unused)
+ 	}
+ 
+ 	cpus_read_unlock();
++	hbcb_report(false);
+ 	mutex_unlock(&hmbird_ops_enable_mutex);
+ 	hmbird_switch_log(HMBIRD_ENABLED, 1, 1, "");
+ 	scheduler_switch_done(true);
+@@ -3999,6 +4016,7 @@ static int hmbird_ops_enable(void *unused)
+ 	percpu_up_write(&hmbird_fork_rwsem);
+ err_disable:
+ 	cpus_read_unlock();
++	hbcb_report(true);
+ 	mutex_unlock(&hmbird_ops_enable_mutex);
+ 	/* must be fully disabled before returning */
+ 	hmbird_ops_disable();
+diff --git a/kernel/sched/hmbird/hmbird_balance_diag.h b/kernel/sched/hmbird/hmbird_balance_diag.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..7321f0bc765dd1874c1a6005c30072c7dedf0389
+--- /dev/null
++++ b/kernel/sched/hmbird/hmbird_balance_diag.h
+@@ -0,0 +1,280 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++#ifndef _HMBIRD_BALANCE_DIAG_H
++#define _HMBIRD_BALANCE_DIAG_H
++
++/* Only the two locked class-switch walks in hmbird.c use these probes. */
++enum hbcb_stage {
++	HBCB_LOCKED, HBCB_PREP, HBCB_GUARD, HBCB_FROM, HBCB_TO, HBCB_PRIO, HBCB_OUT,
++	HBCB_STAGES
++};
++
++#if defined(CONFIG_SCHED_DEBUG) && defined(CONFIG_SMP)
++
++/*
++ * build_policy.c includes rt.c and deadline.c before hmbird.c. Identify
++ * their four static nodes by the *target* CPU, not the CPU running the walk.
++ * Each hex digit is one node, head first. Stop at an unknown pointer, an
++ * unexpected function, or the first repeated node. Never follow user or
++ * vendor pointers. A repeated last digit can expose a self-link.
++ */
++enum hbcb_kind {
++	HBCB_RT_PULL = 1, HBCB_RT_PUSH, HBCB_DL_PULL, HBCB_DL_PUSH,
++	HBCB_HOTPLUG, HBCB_MISMATCH = 0xe, HBCB_OTHER = 0xf
++};
++
++static unsigned int hbcb_kind_of(struct balance_callback *head, int cpu)
++{
++	if (head == &balance_push_callback)
++		return HBCB_HOTPLUG;
++	if (head == &per_cpu(rt_pull_head, cpu))
++		return READ_ONCE(head->func) == pull_rt_task ? HBCB_RT_PULL : HBCB_MISMATCH;
++	if (head == &per_cpu(rt_push_head, cpu))
++		return READ_ONCE(head->func) == push_rt_tasks ? HBCB_RT_PUSH : HBCB_MISMATCH;
++	if (head == &per_cpu(dl_pull_head, cpu))
++		return READ_ONCE(head->func) == pull_dl_task ? HBCB_DL_PULL : HBCB_MISMATCH;
++	if (head == &per_cpu(dl_push_head, cpu))
++		return READ_ONCE(head->func) == push_dl_tasks ? HBCB_DL_PUSH : HBCB_MISMATCH;
++	return HBCB_OTHER;
++}
++
++static unsigned int hbcb_shape(struct rq *rq)
++{
++	struct balance_callback *head = READ_ONCE(rq->balance_callback);
++	unsigned int shape = 0, seen = 0, kind;
++	int i;
++
++	/* Four different ordinary nodes plus one possible repeat or terminator. */
++	for (i = 0; head && i < 5; i++) {
++		kind = hbcb_kind_of(head, cpu_of(rq));
++		shape = (shape << 4) | kind;
++		if (kind >= HBCB_HOTPLUG || (seen & BIT(kind)))
++			break;
++		seen |= BIT(kind);
++		head = READ_ONCE(head->next);
++	}
++	return shape;
++}
++
++static const char *hbcb_head_name(unsigned int shape)
++{
++	while (shape > 0xf)
++		shape >>= 4;
++	switch (shape) {
++	case 0: return "none";
++	case HBCB_RT_PULL: return "pull_rt_task";
++	case HBCB_RT_PUSH: return "push_rt_tasks";
++	case HBCB_DL_PULL: return "pull_dl_task";
++	case HBCB_DL_PUSH: return "push_dl_tasks";
++	case HBCB_HOTPLUG: return "balance_push";
++	case HBCB_MISMATCH: return "mismatch";
++	default: return "other";
++	}
++}
++
++static const char *hbcb_class(const struct sched_class *class)
++{
++	if (class == &rt_sched_class)
++		return "rt";
++	if (class == &fair_sched_class)
++		return "fair";
++	if (class == &hmbird_sched_class)
++		return "hmbird";
++	if (class == &dl_sched_class)
++		return "dl";
++	if (class == &stop_sched_class)
++		return "stop";
++	if (class == &idle_sched_class)
++		return "idle";
++	return "other";
++}
++
++struct hbcb_path {
++	u64 carry_ns;
++	unsigned int shape[HBCB_STAGES], last, changed, visited;
++	const char *old_class;
++	unsigned int rt_before;
++	int dl_before;
++};
++
++struct hbcb_sample {
++	struct hbcb_path path;
++	unsigned int step, prev_step, prev_shape, rt_after, policy;
++	int cpu, rq_cpu, tid, tgid, prio, queued, running, dl_after;
++	u64 ns;
++	const char *new_class;
++	char comm[TASK_COMM_LEN];
++};
++
++/*
++ * The existing hmbird_ops_enable_mutex serializes both walks through report.
++ * Keep no task, rq or callback pointers across unlock. Reserve independent
++ * space for the first dirty acquisition per rq, even if changes fill up.
++ */
++static struct {
++	unsigned int seq, step, changed, incoming, outgoing, nchange, ncarry;
++	bool enable, active;
++	int actor;
++	struct hbcb_path path;
++	struct {
++		unsigned int step, shape;
++		bool reported;
++	} prev[NR_CPUS];
++	struct hbcb_sample changes[16], carries[8];
++} hbcb_diag;
++
++static void hbcb_begin(bool enable)
++{
++	hbcb_diag.seq++;
++	hbcb_diag.enable = enable;
++	hbcb_diag.actor = current->pid;
++	hbcb_diag.step = 0;
++	hbcb_diag.changed = 0;
++	hbcb_diag.incoming = 0;
++	hbcb_diag.outgoing = 0;
++	hbcb_diag.nchange = 0;
++	hbcb_diag.ncarry = 0;
++	memset(hbcb_diag.prev, 0, sizeof(hbcb_diag.prev));
++	hbcb_diag.active = true;
++}
++
++/* The task iterator holds pi_lock and rq->lock until hbcb_leave(). */
++static void hbcb_enter(struct rq *rq, struct task_struct *p)
++{
++	struct hbcb_path *path = &hbcb_diag.path;
++
++	hbcb_diag.step++;
++	*path = (struct hbcb_path) {
++		.last = hbcb_shape(rq),
++		.old_class = hbcb_class(p->sched_class),
++		.rt_before = rq->rt.rt_nr_running,
++		.dl_before = rq->dl.overloaded,
++		.visited = BIT(HBCB_LOCKED),
++	};
++	path->shape[HBCB_LOCKED] = path->last;
++	/* task_rq_lock() has already run its own WARN_ONCE at this point. */
++	if (path->last && path->last != HBCB_HOTPLUG &&
++	    !hbcb_diag.prev[cpu_of(rq)].reported)
++		path->carry_ns = sched_clock();
++}
++
++static void hbcb_mark(struct rq *rq, enum hbcb_stage stage)
++{
++	struct hbcb_path *path = &hbcb_diag.path;
++	unsigned int shape = hbcb_shape(rq);
++
++	path->visited |= BIT(stage);
++	if (shape != path->last)
++		path->changed |= BIT(stage);
++	path->shape[stage] = shape;
++	path->last = shape;
++}
++
++static void hbcb_capture(struct hbcb_sample *s, struct rq *rq, struct task_struct *p)
++{
++	int cpu = cpu_of(rq);
++	unsigned int i;
++
++	s->path = hbcb_diag.path;
++	s->step = hbcb_diag.step;
++	s->prev_step = hbcb_diag.prev[cpu].step;
++	s->prev_shape = hbcb_diag.prev[cpu].shape;
++	s->ns = sched_clock();
++	s->cpu = raw_smp_processor_id();
++	s->rq_cpu = cpu;
++	s->tid = p->pid;
++	s->tgid = p->tgid;
++	s->new_class = hbcb_class(p->sched_class);
++	s->prio = p->prio;
++	s->policy = p->policy;
++	s->queued = task_on_rq_queued(p);
++	s->running = task_current(rq, p);
++	s->rt_after = rq->rt.rt_nr_running;
++	s->dl_after = rq->dl.overloaded;
++	/* Best-effort label only. Avoid task_lock() and log control characters. */
++	for (i = 0; i < sizeof(s->comm) - 1; i++) {
++		unsigned char ch = READ_ONCE(p->comm[i]);
++
++		if (!ch)
++			break;
++		s->comm[i] = ch > ' ' && ch <= '~' && ch != '=' ? ch : '_';
++	}
++	s->comm[i] = '\0';
++}
++
++static void hbcb_leave(struct rq *rq, struct task_struct *p)
++{
++	struct hbcb_path *path = &hbcb_diag.path;
++	unsigned int entry = path->shape[HBCB_LOCKED];
++	int cpu = cpu_of(rq);
++
++	hbcb_mark(rq, HBCB_OUT);
++	if (entry && entry != HBCB_HOTPLUG) {
++		hbcb_diag.incoming++;
++		if (!hbcb_diag.prev[cpu].reported &&
++		    hbcb_diag.ncarry < ARRAY_SIZE(hbcb_diag.carries)) {
++			hbcb_capture(&hbcb_diag.carries[hbcb_diag.ncarry++], rq, p);
++			hbcb_diag.prev[cpu].reported = true;
++		}
++	}
++	if (path->last && path->last != HBCB_HOTPLUG)
++		hbcb_diag.outgoing++;
++	if (path->changed) {
++		hbcb_diag.changed++;
++		if (hbcb_diag.nchange < ARRAY_SIZE(hbcb_diag.changes))
++			hbcb_capture(&hbcb_diag.changes[hbcb_diag.nchange++], rq, p);
++	}
++	hbcb_diag.prev[cpu].step = hbcb_diag.step;
++	hbcb_diag.prev[cpu].shape = path->last;
++}
++
++static void hbcb_emit(const struct hbcb_sample *s, const char *type)
++{
++	const struct hbcb_path *p = &s->path;
++	const unsigned int *v = p->shape;
++
++	printk_deferred(KERN_INFO "hmbird_cb seq=%u dir=%s type=%s step=%u "
++			"carry_ns=%llu leave_ns=%llu cpu=%d rq=%d "
++			"actor=%d tid=%d tgid=%d comm=%s class=%s>%s policy=%u prio=%d "
++			"queued=%d running=%d rt=%u>%u dl_ov=%d>%d prev=%u/%x "
++			"visited=%x changed=%x in=%x prep=%x guard=%x from=%x to=%x prio_cb=%x out=%x "
++			"entry_cb=%s exit_cb=%s\n",
++			hbcb_diag.seq, hbcb_diag.enable ? "on" : "off", type,
++			s->step, p->carry_ns, s->ns, s->cpu, s->rq_cpu, hbcb_diag.actor,
++			s->tid, s->tgid, s->comm, p->old_class, s->new_class,
++			s->policy, s->prio, s->queued, s->running,
++			p->rt_before, s->rt_after, p->dl_before, s->dl_after,
++			s->prev_step, s->prev_shape, p->visited, p->changed,
++			v[HBCB_LOCKED], v[HBCB_PREP], v[HBCB_GUARD], v[HBCB_FROM],
++			v[HBCB_TO], v[HBCB_PRIO], v[HBCB_OUT],
++			hbcb_head_name(v[HBCB_LOCKED]), hbcb_head_name(v[HBCB_OUT]));
++}
++
++/* IRQs restored, outside both the rq and task list spinlocks. */
++static void hbcb_report(bool rollback)
++{
++	unsigned int i;
++
++	if (!hbcb_diag.active)
++		return;
++	hbcb_diag.active = false;
++	printk_deferred(KERN_INFO "hmbird_cb seq=%u dir=%s type=summary actor=%d rollback=%u steps=%u "
++			"changed=%u incoming=%u outgoing=%u saved=%u carry_saved=%u "
++			"change_omitted=%u carry_omitted=%u\n",
++			hbcb_diag.seq, hbcb_diag.enable ? "on" : "off", hbcb_diag.actor,
++			(unsigned int)rollback, hbcb_diag.step, hbcb_diag.changed,
++			hbcb_diag.incoming, hbcb_diag.outgoing,
++			hbcb_diag.nchange, hbcb_diag.ncarry, hbcb_diag.changed - hbcb_diag.nchange,
++			hbcb_diag.incoming - hbcb_diag.ncarry);
++	for (i = 0; i < hbcb_diag.nchange; i++)
++		hbcb_emit(&hbcb_diag.changes[i], "change");
++	for (i = 0; i < hbcb_diag.ncarry; i++)
++		hbcb_emit(&hbcb_diag.carries[i], "carry");
++}
++#else
++static inline void hbcb_begin(bool enable) { }
++static inline void hbcb_enter(struct rq *rq, struct task_struct *p) { }
++static inline void hbcb_mark(struct rq *rq, enum hbcb_stage stage) { }
++static inline void hbcb_leave(struct rq *rq, struct task_struct *p) { }
++static inline void hbcb_report(bool rollback) { }
++#endif
++#endif /* _HMBIRD_BALANCE_DIAG_H */

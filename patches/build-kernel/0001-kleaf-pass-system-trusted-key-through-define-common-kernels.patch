@@ -1,0 +1,32 @@
+kleaf: pass system_trusted_key through define_common_kernels
+
+License: Apache-2.0
+---
+diff --git a/kleaf/common_kernels.bzl b/kleaf/common_kernels.bzl
+index 4247f52844cfc5e0770972a1758a0e8a97307ccb..590833464f55ddbc4ac4d289c84f5c796955398e 100644
+--- a/kleaf/common_kernels.bzl
++++ b/kleaf/common_kernels.bzl
+@@ -617,6 +617,7 @@ def _define_common_kernel(
+         toolchain_version,
+         visibility,
+         defconfig_fragments = None,
++        system_trusted_key = None,
+         enable_interceptor = None,
+         kmi_symbol_list = None,
+         additional_kmi_symbol_lists = None,
+@@ -643,6 +644,7 @@ def _define_common_kernel(
+         arch = arch,
+         build_config = build_config,
+         defconfig_fragments = defconfig_fragments,
++        system_trusted_key = system_trusted_key,
+         toolchain_version = toolchain_version,
+         visibility = visibility,
+         enable_interceptor = enable_interceptor,
+@@ -719,6 +721,7 @@ def _define_common_kernel(
+         ],
+         build_config = name + "_build_config",
+         defconfig_fragments = defconfig_fragments,
++        system_trusted_key = system_trusted_key,
+         enable_interceptor = enable_interceptor,
+         visibility = visibility,
+         collect_unstripped_modules = _COLLECT_UNSTRIPPED_MODULES,

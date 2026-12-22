@@ -1,0 +1,20 @@
+build: trust the stock GKI module signing certificate
+
+Lets the kernel verify the signed modules already on the device. The
+certificate itself is not distributed: put pkx110-oem-gki.pem next to
+BUILD.bazel, see docs/BUILD.md.
+
+License: GPL-2.0-only
+---
+diff --git a/BUILD.bazel b/BUILD.bazel
+index 0bd902c961a4a14541584aeab965aa4ded8946ad..a0272268e6cef6a6c7f71a20a50042bdadf3003d 100644
+--- a/BUILD.bazel
++++ b/BUILD.bazel
+@@ -149,6 +149,7 @@ filegroup(
+ 
+ define_common_kernels(target_configs = {
+     "kernel_aarch64": {
++        "system_trusted_key": ":pkx110-oem-gki.pem",
+         "kmi_symbol_list_strict_mode": True,
+         "kmi_symbol_list": "android/abi_gki_aarch64",
+         "additional_kmi_symbol_lists": [":aarch64_additional_kmi_symbol_lists"],

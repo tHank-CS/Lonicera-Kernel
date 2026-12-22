@@ -1,0 +1,107 @@
+drivers/kernelsu: build FinaSU into the kernel with pinned metadata
+
+Hook the driver into drivers/. Pin the version, manager certificate and
+version string so that the build does not query git or the network.
+KSU_SUSFS defaults to y; it takes effect with the SUSFS patch that follows.
+
+License: GPL-2.0-only
+---
+diff --git a/drivers/Kconfig b/drivers/Kconfig
+index efb66e25fa2dd2304f1caf6d503aa04fa33d9c4a..a2874c223f36db206ec7c885495d3ac845a0c878 100644
+--- a/drivers/Kconfig
++++ b/drivers/Kconfig
+@@ -243,4 +243,6 @@ source "drivers/hte/Kconfig"
+ 
+ source "drivers/cdx/Kconfig"
+ 
++source "drivers/kernelsu/Kconfig"
++
+ endmenu
+diff --git a/drivers/Makefile b/drivers/Makefile
+index 1bec7819a837ab86c0169ca4b6a06b2d37b5483c..6685e7b2d4642a18b5155bbd82f2a9724a6b3c2d 100644
+--- a/drivers/Makefile
++++ b/drivers/Makefile
+@@ -199,3 +199,5 @@ obj-$(CONFIG_DRM_ACCEL)		+= accel/
+ obj-$(CONFIG_CDX_BUS)		+= cdx/
+ 
+ obj-$(CONFIG_S390)		+= s390/
++
++obj-$(CONFIG_KSU) += kernelsu/
+diff --git a/drivers/kernelsu/Kbuild b/drivers/kernelsu/Kbuild
+index e98bfebfff54cd8c244c0d94e2867db725aea688..993ae719fbd3033f996feef12b93581af703af47 100644
+--- a/drivers/kernelsu/Kbuild
++++ b/drivers/kernelsu/Kbuild
+@@ -158,6 +158,7 @@ $(error SUSFS Inline hook-site check failed)
+ endif
+ endif
+ 
++KSU_REQUIRE_PREINIT := 1
+ KSU_UAPI_INC := $(objtree)/usr/include
+ ifneq ($(wildcard $(KSU_UAPI_INC)/linux/unistd.h),)
+ kernelsu-objs += preinit/preinit.o
+@@ -206,44 +207,15 @@ obj-$(CONFIG_KSU) += kernelsu.o
+ 
+ MDIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
+ 
+-# Workaround bazel
+-# https://github.com/tiann/KernelSU/pull/316#issuecomment-1479043219
+-GIT := $(shell PATH="$$PATH":/usr/bin:/usr/local/bin which git)
+-ifneq ($(GIT),)
+-# Check if this is a git repository
+-# Try to detect Git repo intelligently
+-GIT_ROOT := $(shell cd $(MDIR) && $(GIT) rev-parse --show-toplevel 2>/dev/null)
+-ifneq ($(GIT_ROOT),)
+-KERNEL_GIT_ROOT := $(shell cd $(srctree) && $(GIT) rev-parse --show-toplevel 2>/dev/null)
+-ifneq ($(GIT_ROOT),$(KERNEL_GIT_ROOT))
+-# Only set version if it's a different repo from kernel
+-$(shell cd $(GIT_ROOT) && [ -f .git/shallow ] && $(GIT) fetch --unshallow 2>/dev/null || true)
+-KSU_GIT_VERSION := $(shell cd $(GIT_ROOT) && $(GIT) rev-list --count HEAD 2>/dev/null)
+-KSU_GIT_VERSION_VALID := 1
+-$(info -- KernelSU: Git repo detected at $(GIT_ROOT))
+-endif
+-endif
+-else
+-$(warning -- KernelSU: Git not detected, make sure git is installed in your PATH!)
+-endif
+-
+-
+-# Calculate version if git version is available
+-ifdef KSU_GIT_VERSION_VALID
+-# ksu_version: major * 10000 + git version + 200 for historical reasons
+-$(eval KSU_VERSION=$(shell expr 30000 + $(KSU_GIT_VERSION)))
+-$(info -- KernelSU version: $(KSU_VERSION))
++# Offline inputs for FinaSU v2.1.1 (19ab34b1), 30000 + 3448 commits.
++# Manager slots match the official android15-6.6 LKM and the v2.1.0/33447 release APK.
++KSU_VERSION := 33448
++KSU_VERSION_FULL := v2.1.1@A43-F1.3
++KSU_EXPECTED_SIZE2 := 0x2cc
++KSU_EXPECTED_HASH2 := 2d89b50aaf1db013c2b6738f973f48b62ea21a3a8d7216bfec3521065d448458
++KSU_SECOND_SIGNATURE_RELEASE := 1
+ ccflags-y += -DKSU_VERSION=$(KSU_VERSION)
+-KSU_VERSION_TAG := $(shell cd $(GIT_ROOT) && $(GIT) describe --tags --abbrev=0 2>/dev/null | sed 's/^v//')
+-KSU_VERSION_SHA := $(shell cd $(GIT_ROOT) && $(GIT) rev-parse --short=8 HEAD 2>/dev/null)
+-KSU_VERSION_BRANCH := $(shell cd $(GIT_ROOT) && $(GIT) rev-parse --abbrev-ref HEAD 2>/dev/null)
+-KSU_VERSION_FULL := v$(if $(KSU_VERSION_TAG),$(KSU_VERSION_TAG),unknown)-$(KSU_VERSION_SHA)@$(KSU_VERSION_BRANCH)
+-else
+-# If there is no .git directory, use default version
+-$(warning "KSU_GIT_VERSION not defined! It is better to make KernelSU a git repository!")
+-ccflags-y += -DKSU_VERSION=16
+-KSU_VERSION_FULL := v0.0.0-00000000@unknown
+-endif
++$(info -- KernelSU version: $(KSU_VERSION))
+ 
+ $(info -- KernelSU version full: $(KSU_VERSION_FULL))
+ ccflags-y += -DKSU_VERSION_FULL=\"$(KSU_VERSION_FULL)\"
+diff --git a/drivers/kernelsu/Kconfig b/drivers/kernelsu/Kconfig
+index 6b834f6086744aa5defb9442ed8dabff825aabb0..ca1c00335fe6bcea13f5e69095220b55669602ee 100644
+--- a/drivers/kernelsu/Kconfig
++++ b/drivers/kernelsu/Kconfig
+@@ -82,7 +82,7 @@ config KSU_SUSFS
+ 	bool "KernelSU addon - SUSFS"
+ 	depends on KSU=y
+ 	depends on THREAD_INFO_IN_TASK
+-	default n
++	default y
+ 	help
+ 	  Compile the KernelSU side of the SUSFS interface. The SUSFS kernel
+ 	  implementation still has to be applied to the kernel tree, and

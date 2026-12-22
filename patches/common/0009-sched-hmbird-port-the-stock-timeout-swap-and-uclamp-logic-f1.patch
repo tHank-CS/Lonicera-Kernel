@@ -1,0 +1,1399 @@
+sched/hmbird: port the stock timeout, swap and uclamp logic (F1.3)
+
+Two-level queue timeouts, target CPU swapping, cross-CPU notifications and
+uclamp requests, reimplemented from observed stock behaviour. The private
+structure layout now matches the stock kernel BTF. Statistics are in
+/proc/hmbird_sched/f13_stats.
+
+License: GPL-2.0-only
+---
+diff --git a/include/linux/sched/hmbird.h b/include/linux/sched/hmbird.h
+index b1aa7046f43ee7405467d1fa30937604ff969e08..1a094a6a9159cb52ebdeef13543355ed20beb46d 100644
+--- a/include/linux/sched/hmbird.h
++++ b/include/linux/sched/hmbird.h
+@@ -117,6 +117,7 @@ struct hmbird_dispatch_q {
+ 	struct rcu_head		rcu;
+ 	u64                     last_consume_at;
+ 	bool                    is_timeout;
++	bool			is_fatal_timeout;
+ };
+ 
+ /* hmbird_entity.flags */
+@@ -178,7 +179,8 @@ struct hmbird_entity {
+ 	u32			weight;
+ 	s32			sticky_cpu;
+ 	s32			holding_cpu;
+-	u32			kf_mask;	/* see hmbird_kf_mask above */
++	s8			swap_cpu;	/* saved critical target, -2 if none */
++	u8			reserve[3];
+ 	struct task_struct	*kf_tasks[2];	/* see HMBIRD_CALL_OP_TASK() */
+ 	atomic64_t		ops_state;
+ 	unsigned long		runnable_at;
+diff --git a/kernel/sched/hmbird/hmbird.c b/kernel/sched/hmbird/hmbird.c
+index c827950307045d635a49ce75b74ee8ae3d32c3f0..c9d074e2a9b4418df059b4a6032c0eb68de7184c 100644
+--- a/kernel/sched/hmbird/hmbird.c
++++ b/kernel/sched/hmbird/hmbird.c
+@@ -17,6 +17,7 @@
+ #include "hmbird_util_track.h"
+ #include <linux/sched/hmbird_proc_val.h>
+ #include "hmbird_balance_diag.h"
++#include "hmbird_uclamp.h"
+ 
+ #define CLUSTER_SEPARATE
+ 
+@@ -185,7 +186,7 @@ static bool __cacheline_aligned_in_smp hmbird_has_idle_cpus;
+ /* dispatch queues */
+ static struct hmbird_dispatch_q __cacheline_aligned_in_smp hmbird_dsq_global;
+ 
+-u32 HMBIRD_BPF_DSQS_DEADLINE[MAX_GLOBAL_DSQS] = {0, 1, 2, 4, 6, 8, 16, 32, 64, 128};
++u32 HMBIRD_BPF_DSQS_DEADLINE[MAX_GLOBAL_DSQS] = {0, 1, 2, 4, 8, 12, 16, 32, 64, 128};
+ u32 pcp_dsq_deadline = 20;
+ static struct hmbird_dispatch_q __cacheline_aligned_in_smp gdsqs[MAX_GLOBAL_DSQS];
+ static DEFINE_PER_CPU(struct hmbird_dispatch_q, pcp_ldsq);
+@@ -670,9 +671,31 @@ static void init_isolate_cpus(void)
+ 
+ #define PCP_IDX_BIT    (1 << 31)
+ 
+-static bool is_pcp_rt(struct task_struct *p)
++static bool hmbird_local_period_task(struct task_struct *p)
+ {
+-	return rt_prio(p->prio) && (p->nr_cpus_allowed == 1);
++	struct hmbird_entity *see;
++	int level;
++	u64 util;
++
++	if (p->nr_cpus_allowed != 1)
++		return false;
++	if (rt_prio(p->prio))
++		return true;
++	level = hmbird_get_dsq_id(p);
++	if (level < SCHED_PROP_DEADLINE_LEVEL1 || level > SCHED_PROP_DEADLINE_LEVEL4)
++		return false;
++	see = get_hmbird_ts(p);
++	util = READ_ONCE(slim_walt_ctrl) ? READ_ONCE(see->sts.demand_scaled) :
++					 READ_ONCE(see->demand_scaled);
++	/* Match the OEM unsigned comparison after sign extension. */
++	return util < (u64)READ_ONCE(light_preiod_thres);
++}
++
++static bool hmbird_target_allowed(struct task_struct *p, int cpu)
++{
++	return cpu >= 0 && cpu < nr_cpu_ids && cpu_active(cpu) && cpu_online(cpu) &&
++	       !is_migration_disabled(p) && cpumask_test_cpu(cpu, p->cpus_ptr) &&
++	       cpumask_test_cpu(cpu, task_cpu_possible_mask(p));
+ }
+ 
+ static bool is_pcp_idx(int idx)
+@@ -735,7 +758,7 @@ static int find_idx_from_task(struct task_struct *p)
+ 	}
+ 
+ 	sp_dl = hmbird_get_dsq_id(p);
+-	if (sp_dl) {
++	if (sp_dl && (sp_dl < SCHED_PROP_DEADLINE_LEVEL4 || !rt_prio(p->prio))) {
+ 		idx = sp_dl;
+ 		goto done;
+ 	}
+@@ -962,35 +985,7 @@ static int consume_ux_dsq(struct rq *rq, struct rq_flags *rf)
+ 	return 0;
+ }
+ 
+-static void update_timeout_stats(struct rq *rq, struct hmbird_dispatch_q *dsq, u64 deadline)
+-{
+-	struct hmbird_entity *entity;
+-	unsigned long flags;
+-
+-	raw_spin_lock_irqsave(&dsq->lock, flags);
+-	if (list_empty(&dsq->fifo))
+-		goto clear_timeout;
+-
+-	entity = list_first_entry(&dsq->fifo, struct hmbird_entity, dsq_node.fifo);
+-	if (time_before_eq(jiffies, entity->runnable_at + msecs_to_jiffies(deadline)))
+-		goto clear_timeout;
+-
+-	raw_spin_unlock_irqrestore(&dsq->lock, flags);
+-	hmbird_info_trace(
+-				"dsq[%d] still timeout task-%s, jiffies = %lu, deadline = %lu, runnable at = %lu\n",
+-				dsq_id_to_internal(dsq), entity->task->comm,
+-				jiffies, msecs_to_jiffies(deadline), entity->runnable_at);
+-	hmbird_info_systrace("C|9999|dsq_%d_timeout|%d\n", dsq_id_to_internal(dsq), 1);
+-	return;
+-
+-clear_timeout:
+-	hmbird_info_trace("dsq[%d] clear timeout\n",
+-				dsq_id_to_internal(dsq));
+-	hmbird_info_systrace("C|9999|dsq_%d_timeout|%d\n", dsq_id_to_internal(dsq), 0);
+-	dsq->is_timeout = false;
+-	slim_stats_record(PCP_TIMEOUT_CNT, 0, 0, cpu_of(rq));
+-	raw_spin_unlock_irqrestore(&dsq->lock, flags);
+-}
++#include "hmbird_timeout.h"
+ 
+ static void systrace_output_rtime_state(struct hmbird_dispatch_q *dsq, int rtime)
+ {
+@@ -999,30 +994,15 @@ static void systrace_output_rtime_state(struct hmbird_dispatch_q *dsq, int rtime
+ 
+ static int consume_pcp_dsq(struct rq *rq, struct rq_flags *rf, bool any)
+ {
+-	bool is_timeout;
+ 	int cpu = cpu_of(rq);
+-	unsigned long flags;
+ 	struct hmbird_dispatch_q *dsq = &per_cpu(pcp_ldsq, cpu);
++	bool timed_out = READ_ONCE(dsq->is_timeout);
+ 
+-	raw_spin_lock_irqsave(&dsq->lock, flags);
+-	is_timeout = dsq->is_timeout;
+-	raw_spin_unlock_irqrestore(&dsq->lock, flags);
+-
+-	/*
+-	 * dsq->is_timeout may change here, let it be.
+-	 * it won't cause serious problems.
+-	 * the same for consume_dispatch_q later.
+-	 */
+-	if (!is_timeout && !any)
+-		return 0;
+-
+-	if (consume_dispatch_q(rq, rf, dsq)) {
+-		if (is_timeout) {
+-			hmbird_info_trace("dsq[%d] consume a pcp timeout task\n",
+-						dsq_id_to_internal(dsq));
+-			update_timeout_stats(rq, dsq, pcp_dsq_deadline);
++	if (hmbird_consume_queue(rq, rf, dsq, any ? HB_PICK_ANY : HB_PICK_TIMEOUT)) {
++		if (!any)
++			hmbird_count(HB_TIMEOUT_TAKE);
++		if (!any || timed_out)
+ 			slim_stats_record(PCP_TIMEOUT_CNT, 0, 0, cpu);
+-		}
+ 		slim_stats_record(PCP_LDSQ_CNT, 1, 0, cpu);
+ 		return 1;
+ 	}
+@@ -1156,38 +1136,24 @@ static int gen_cluster_ctx(struct cluster_ctx *ctx, enum cpu_type type)
+ 
+ static int consume_timeout_dsq(struct rq *rq, struct rq_flags *rf, enum cpu_type type)
+ {
+-	int i;
+-	bool is_timeout;
+-	unsigned long flags;
+ 	struct cluster_ctx ctx;
++	int i;
+ 
+ 	if (gen_cluster_ctx(&ctx, type))
+ 		return 0;
+ 
+-	/* Third param <false> means only consume timeout pcp dsq. */
++	if (hmbird_consume_queue(rq, rf, &gdsqs[UX_COMPATIBLE_IDX], HB_PICK_TIMEOUT))
++		goto taken;
+ 	if (consume_pcp_dsq(rq, rf, false))
+ 		return 1;
+-
+-	for (i = ctx.lower; i < ctx.upper; i++) {
+-		raw_spin_lock_irqsave(&gdsqs[i].lock, flags);
+-		is_timeout = gdsqs[i].is_timeout;
+-		raw_spin_unlock_irqrestore(&gdsqs[i].lock, flags);
+-		/* gdsqs[i].is_timeout may change here, let it be... */
+-		if (is_timeout) {
+-			/*
+-			 * consume_dispatch_q will acquire dsq-lock,
+-			 * So cannot keep lock here, annoy enough.
+-			 * may rewrite a consume_dispatch_q_locked, TODO.
+-			 */
+-			if (consume_dispatch_q(rq, rf, &gdsqs[i])) {
+-				hmbird_info_trace("dsq[%d] consume a timeout task\n", i);
+-				slim_stats_record(TIMEOUT_CNT, ctx.tidx, 0, 0);
+-				update_timeout_stats(rq, &gdsqs[i], HMBIRD_BPF_DSQS_DEADLINE[i]);
+-				return 1;
+-			}
+-		}
+-	}
++	for (i = ctx.lower; i < ctx.upper; i++)
++		if (hmbird_consume_queue(rq, rf, &gdsqs[i], HB_PICK_TIMEOUT))
++			goto taken;
+ 	return 0;
++taken:
++	hmbird_count(HB_TIMEOUT_TAKE);
++	slim_stats_record(TIMEOUT_CNT, ctx.tidx, 0, 0);
++	return 1;
+ }
+ 
+ static int consume_non_period_dsq(struct rq *rq, struct rq_flags *rf, enum cpu_type type)
+@@ -1228,6 +1194,10 @@ static bool consume_hmbird_global_dsq(struct rq *rq, struct rq_flags *rf)
+ 	bool period_allowed = !get_hmbird_rq(rq)->period_disallow;
+ 	bool non_period_allowed = !get_hmbird_rq(rq)->nonperiod_disallow;
+ 
++	/* All five valid roles try serious starvation before their own quotas. */
++	if (type != INVALID && consume_fatal_timeout_dsqs(rq, rf))
++		return true;
++
+ 	switch (type) {
+ 	case EX_FREE:
+ 		if (consume_period_dsq(rq, rf))
+@@ -1328,8 +1298,9 @@ static bool consume_hmbird_global_dsq(struct rq *rq, struct rq_flags *rf)
+ 			return 1;
+ 		if (non_period_allowed && consume_non_period_dsq(rq, rf, type))
+ 			return 1;
+-		if (is_iso_par_free() || (is_little_need_rescue() &&
+-				!cluster_need_rescue(iso_masks.big, parctrl_high_ratio))) {
++		if (READ_ONCE(extreme_load_mode) || is_iso_par_free() ||
++		    (is_little_need_rescue() &&
++		     !cluster_need_rescue(iso_masks.big, parctrl_high_ratio))) {
+ 			if (consume_timeout_dsq(rq, rf, LITTLE))
+ 				return 1;
+ 			if (consume_non_period_dsq(rq, rf, LITTLE)) {
+@@ -1353,8 +1324,9 @@ static bool consume_hmbird_global_dsq(struct rq *rq, struct rq_flags *rf)
+ 		if (non_period_allowed && consume_non_period_dsq(rq, rf, type))
+ 			return 1;
+ 
+-		if (is_iso_par_free() || (is_big_need_rescue() &&
+-			!cluster_need_rescue(iso_masks.little, parctrl_high_ratio_l))) {
++		if (READ_ONCE(extreme_load_mode) || is_iso_par_free() ||
++		    (is_big_need_rescue() &&
++		     !cluster_need_rescue(iso_masks.little, parctrl_high_ratio_l))) {
+ 			if (consume_timeout_dsq(rq, rf, BIG))
+ 				return 1;
+ 			if (consume_non_period_dsq(rq, rf, BIG)) {
+@@ -1474,65 +1446,6 @@ static void update_dispatch_dsq_info(struct rq *rq, struct task_struct *p)
+ }
+ 
+ 
+-static bool scan_dsq_timeout(struct rq *rq, struct hmbird_dispatch_q *dsq, u64 deadline)
+-{
+-	struct hmbird_entity *entity;
+-	int dsq_id;
+-
+-	raw_spin_lock(&dsq->lock);
+-	if (list_empty(&dsq->fifo) || dsq->is_timeout) {
+-		raw_spin_unlock(&dsq->lock);
+-		return false;
+-	}
+-
+-	entity = list_first_entry(&dsq->fifo, struct hmbird_entity, dsq_node.fifo);
+-	if (!entity) {
+-		hmbird_deferred_err(SCAN_ENTITY_NULL,
+-				"<error> : entity is NULL, dsq->id = %llu\n", dsq->id);
+-		raw_spin_unlock(&dsq->lock);
+-		return false;
+-	}
+-
+-	if (time_before_eq(jiffies, entity->runnable_at + msecs_to_jiffies(deadline))) {
+-		raw_spin_unlock(&dsq->lock);
+-		return false;
+-	}
+-
+-	dsq->is_timeout = true;
+-	dsq_id = dsq_id_to_internal(dsq);
+-	hmbird_info_trace("dsq[%d] has timeout task-%s, jiffies = %lu, runnable at = %lu\n",
+-			dsq_id, entity->task->comm, jiffies, entity->runnable_at);
+-	hmbird_info_systrace("C|9999|dsq_%d_timeout|%d\n", dsq_id, 1);
+-	raw_spin_unlock(&dsq->lock);
+-
+-	return true;
+-}
+-
+-void scan_timeout(struct rq *rq)
+-{
+-	int i;
+-	int cpu = cpu_of(rq);
+-	struct hmbird_dispatch_q *dsq;
+-	static u64 last_scan_at;
+-	static DEFINE_PER_CPU(u64, pcp_last_scan_at);
+-
+-	if (time_before_eq(jiffies, (unsigned long)per_cpu(pcp_last_scan_at, cpu)))
+-		return;
+-	per_cpu(pcp_last_scan_at, cpu) = jiffies;
+-
+-	dsq = &per_cpu(pcp_ldsq, cpu);
+-	scan_dsq_timeout(rq, dsq, pcp_dsq_deadline);
+-
+-	if (time_before_eq(jiffies, (unsigned long)last_scan_at))
+-		return;
+-	last_scan_at = jiffies;
+-
+-	for (i = NON_PERIOD_START; i < NON_PERIOD_END; i++) {
+-		dsq = &gdsqs[i];
+-		scan_dsq_timeout(rq, dsq, HMBIRD_BPF_DSQS_DEADLINE[i]);
+-	}
+-}
+-
+ /*******************************Initialize***********************************/
+ 
+ void init_dsq(struct hmbird_dispatch_q *dsq, u64 dsq_id);
+@@ -1570,7 +1483,7 @@ static int cgrp_name_to_idx(struct cgroup *cgrp)
+ 
+ 	if (!strcmp(cgrp->kn->name, "display")
+ 			|| !strcmp(cgrp->kn->name, "multimedia"))
+-		idx = 5; /* 8ms */
++		idx = 5; /* 12ms */
+ 	else if (!strcmp(cgrp->kn->name, "top-app")
+ 			|| !strcmp(cgrp->kn->name, "ss-top"))
+ 		idx = 6; /* 16ms */
+@@ -1907,10 +1820,12 @@ static void dispatch_enqueue(struct hmbird_dispatch_q *dsq, struct task_struct *
+ 		rb_add_cached(&get_hmbird_ts(p)->dsq_node.priq, &dsq->priq,
+ 					hmbird_dsq_priq_less);
+ 	} else {
+-		if (enq_flags & (HMBIRD_ENQ_HEAD | HMBIRD_ENQ_PREEMPT))
++		if (enq_flags & (HMBIRD_ENQ_HEAD | HMBIRD_ENQ_PREEMPT)) {
+ 			list_add(&get_hmbird_ts(p)->dsq_node.fifo, &dsq->fifo);
+-		else
++			update_timeout_stats(dsq);
++		} else {
+ 			list_add_tail(&get_hmbird_ts(p)->dsq_node.fifo, &dsq->fifo);
++		}
+ 	}
+ 	dsq->nr++;
+ 	get_hmbird_ts(p)->dsq = dsq;
+@@ -1949,7 +1864,12 @@ static void task_unlink_from_dsq(struct task_struct *p,
+ 		RB_CLEAR_NODE(&get_hmbird_ts(p)->dsq_node.priq);
+ 		get_hmbird_ts(p)->dsq_flags &= ~HMBIRD_TASK_DSQ_ON_PRIQ;
+ 	} else {
+-		list_del_init(&get_hmbird_ts(p)->dsq_node.fifo);
++		struct list_head *node = &get_hmbird_ts(p)->dsq_node.fifo;
++		bool first = list_is_first(node, &dsq->fifo);
++
++		list_del_init(node);
++		if (first)
++			update_timeout_stats(dsq);
+ 	}
+ }
+ 
+@@ -2039,15 +1959,12 @@ static void do_enqueue_task(struct rq *rq, struct task_struct *p, u64 enq_flags,
+ 				(unsigned long *)&get_hmbird_ts(p)->flags),
+ 				"task = %s\n", p->comm);
+ 
+-	if (is_pcp_rt(p)) {
+-		/* Enqueue percpu rt task to local directly. */
+-		/* Or cause a bug when disable dispatch. */
+-		if (cpumask_test_cpu(cpu_of(rq), p->cpus_ptr))
+-			enq_flags |= HMBIRD_ENQ_LOCAL;
+-	}
++	if (hmbird_local_period_task(p) && cpumask_test_cpu(cpu_of(rq), p->cpus_ptr))
++		enq_flags |= HMBIRD_ENQ_LOCAL;
+ 
+-	cpu = get_hmbird_ts(p)->critical_affinity_cpu;
+-	if (cpu >= 0) {
++	hmbird_tick_revalidate(p);
++	cpu = hmbird_tick_target(p);
++	if (hmbird_target_allowed(p, cpu)) {
+ 		set_bit(ffs(HMBIRD_TASK_ENQ_LOCAL), (unsigned long *)&get_hmbird_ts(p)->flags);
+ 	}
+ 
+@@ -2208,9 +2125,10 @@ static void dequeue_task_hmbird(struct rq *rq, struct task_struct *p, int deq_fl
+ 
+ 	ops_dequeue(p, deq_flags);
+ 
+-	if (slim_walt_ctrl) {
+-		if (task_current(rq, p))
+-			hmbird_update_task_ravg_rqclock_wrapper(p, rq, PUT_PREV_TASK);
++	if (READ_ONCE(slim_walt_ctrl) &&
++	    task_current(rq, p)) {
++		hmbird_update_task_ravg_rqclock_wrapper(p, rq, PUT_PREV_TASK);
++		hmbird_uclamp_dec(rq);
+ 	}
+ 
+ 	if (deq_flags & HMBIRD_DEQ_SLEEP)
+@@ -2356,7 +2274,7 @@ static int check_misfit_task_on_little(struct task_struct *p, struct rq *rq,
+ 			task_util = get_hmbird_ts(p)->demand_scaled;
+ 	}
+ 
+-	if (task_util <= misfit_ds)
++	if (task_util <= hmbird_misfit_threshold())
+ 		return false;
+ 
+ 	hmbird_info_trace("<filter>:task %s can't run on cpu%d, util = %llu\n",
+@@ -2430,6 +2348,12 @@ static bool skip_too_much(struct hmbird_dispatch_q *dsq)
+ 
+ bool consume_dispatch_q(struct rq *rq, struct rq_flags *rf,
+ 					struct hmbird_dispatch_q *dsq)
++{
++	return hmbird_consume_queue(rq, rf, dsq, HB_PICK_ANY);
++}
++
++static bool hmbird_consume_queue(struct rq *rq, struct rq_flags *rf,
++				 struct hmbird_dispatch_q *dsq, enum hmbird_dsq_pick pick)
+ {
+ 	struct hmbird_rq *hmbird_rq = get_hmbird_rq(rq);
+ 	struct hmbird_entity *entity;
+@@ -2442,10 +2366,15 @@ bool consume_dispatch_q(struct rq *rq, struct rq_flags *rf,
+ 	int skip = 0;
+ 
+ retry:
+-	if (list_empty(&dsq->fifo) && !rb_first_cached(&dsq->priq))
++	if (!hmbird_pick_matches(dsq, pick) ||
++	    (list_empty(&dsq->fifo) && !rb_first_cached(&dsq->priq)))
+ 		return false;
+ 
+ 	raw_spin_lock_irqsave(&dsq->lock, flags);
++	if (!hmbird_pick_matches(dsq, pick)) {
++		raw_spin_unlock_irqrestore(&dsq->lock, flags);
++		return false;
++	}
+ 
+ 	list_for_each_entry(entity, &dsq->fifo, dsq_node.fifo) {
+ 		p = entity->task;
+@@ -2645,10 +2574,10 @@ static void systrace_output_cpu_ds(struct rq *rq, struct task_struct *p)
+ 		util = get_hmbird_ts(p)->demand_scaled;
+ 	util = uclamp_rq_util_with(rq, util, p);
+ 
+-	if (util >= misfit_ds) {
++	if (util >= hmbird_misfit_threshold()) {
+ 		hmbird_internal_systrace("C|9999|cpu_%d_ds|%llu\n", cpu, util);
+ 		per_cpu(is_last_exceed, cpu) = true;
+-	} else if (per_cpu(is_last_exceed, cpu) && (util < misfit_ds)) {
++	} else if (per_cpu(is_last_exceed, cpu)) {
+ 		hmbird_internal_systrace("C|9999|cpu_%d_ds|%d\n", cpu, 0);
+ 		per_cpu(is_last_exceed, cpu) = false;
+ 	} else {
+@@ -2668,9 +2597,10 @@ static void set_next_task_hmbird(struct rq *rq, struct task_struct *p, bool firs
+ 
+ 	p->se.exec_start = rq_clock_task(rq);
+ 
+-	if (slim_walt_ctrl) {
+-		if (test_bit(ffs(HMBIRD_TASK_QUEUED), (unsigned long *)&get_hmbird_ts(p)->flags))
+-			hmbird_update_task_ravg_rqclock_wrapper(p, rq, PICK_NEXT_TASK);
++	if (READ_ONCE(slim_walt_ctrl) &&
++	    test_bit(ffs(HMBIRD_TASK_QUEUED), (unsigned long *)&get_hmbird_ts(p)->flags)) {
++		hmbird_update_task_ravg_rqclock_wrapper(p, rq, PICK_NEXT_TASK);
++		hmbird_uclamp_inc(rq, p);
+ 	}
+ 
+ 	watchdog_unwatch_task(p, true);
+@@ -2699,9 +2629,10 @@ static void put_prev_task_hmbird(struct rq *rq, struct task_struct *p)
+ 
+ 	update_dispatch_dsq_info(rq, p);
+ 
+-	if (slim_walt_ctrl) {
+-		if (test_bit(ffs(HMBIRD_TASK_QUEUED), (unsigned long *)&get_hmbird_ts(p)->flags))
+-			hmbird_update_task_ravg_rqclock_wrapper(p, rq, PUT_PREV_TASK);
++	if (READ_ONCE(slim_walt_ctrl) &&
++	    test_bit(ffs(HMBIRD_TASK_QUEUED), (unsigned long *)&get_hmbird_ts(p)->flags)) {
++		hmbird_update_task_ravg_rqclock_wrapper(p, rq, PUT_PREV_TASK);
++		hmbird_uclamp_dec(rq);
+ 	}
+ 
+ 	slim_trace_show_cpu_consume_dsq_idx(smp_processor_id(), 0);
+@@ -2846,7 +2777,7 @@ static int heavy_rt_placement(struct task_struct *p, int prev)
+ 	else
+ 		util = get_hmbird_ts(p)->demand_scaled;
+ 
+-	if (util < misfit_ds)
++	if (util < hmbird_misfit_threshold())
+ 		return -EFAULT;
+ 
+ 	if (is_partial_enabled())
+@@ -2933,8 +2864,8 @@ static s32 hmbird_select_cpu_dfl(struct task_struct *p, s32 prev_cpu, u64 wake_f
+ 	s32 cpu = -1;
+ 	struct cpumask mask = {.bits = {0}};
+ 
+-	cpu = get_hmbird_ts(p)->critical_affinity_cpu;
+-	if (is_valid_cpu(cpu) && cpumask_test_cpu(cpu, p->cpus_ptr)) {
++	cpu = hmbird_tick_target(p);
++	if (hmbird_target_allowed(p, cpu)) {
+ 		set_bit(ffs(HMBIRD_TASK_ENQ_LOCAL), (unsigned long *)&get_hmbird_ts(p)->flags);
+ 		slim_stats_record(SELECT_CPU, 0, 0, 0);
+ 		return cpu;
+@@ -3191,6 +3122,7 @@ void hmbird_notify_sched_tick(void)
+ 
+ static void task_tick_hmbird(struct rq *rq, struct task_struct *curr, int queued)
+ {
++	hmbird_tick_revalidate(curr);
+ 	update_curr_hmbird(rq);
+ 
+ 	set_pcp_round(rq);
+@@ -3237,6 +3169,7 @@ static void hmbird_ops_enable_task(struct task_struct *p)
+ static void hmbird_ops_disable_task(struct task_struct *p)
+ {
+ 	lockdep_assert_rq_held(task_rq(p));
++	hmbird_tick_reset_task(p);
+ 
+ 	if (test_bit(ffs(HMBIRD_TASK_OPS_PREPPED), (unsigned long *)&get_hmbird_ts(p)->flags))
+ 		clear_bit(ffs(HMBIRD_TASK_OPS_PREPPED), (unsigned long *)&get_hmbird_ts(p)->flags);
+@@ -3283,7 +3216,7 @@ int hmbird_pre_fork(struct task_struct *p)
+ 	get_hmbird_ts(p)->weight           = 0;
+ 	get_hmbird_ts(p)->sticky_cpu       = -1;
+ 	get_hmbird_ts(p)->holding_cpu      = -1;
+-	get_hmbird_ts(p)->kf_mask          = 0;
++	get_hmbird_ts(p)->swap_cpu         = HMBIRD_SWAP_NONE;
+ 	atomic64_set(&get_hmbird_ts(p)->ops_state, 0);
+ 	get_hmbird_ts(p)->runnable_at      = INITIAL_JIFFIES;
+ 	get_hmbird_ts(p)->slice            = HMBIRD_SLICE_DFL;
+@@ -3409,6 +3342,9 @@ static void check_preempt_curr_hmbird(struct rq *rq, struct task_struct *p, int
+ 	int sp_dl;
+ 	struct task_struct *curr = NULL;
+ 
++	if (hmbird_local_period_task(rq->curr))
++		return;
++
+ 	switch (hmbird_preempt_policy) {
+ 	case HMBIRD_PREEMPT_POLICY_PRIO_BASED:
+ 		curr = rq->curr;
+@@ -3439,6 +3375,13 @@ static void check_preempt_curr_hmbird(struct rq *rq, struct task_struct *p, int
+ 	resched_curr(rq);
+ }
+ 
++static void switched_from_hmbird(struct rq *rq, struct task_struct *p)
++{
++	/* Also covers an individual policy change while the session stays on. */
++	lockdep_assert_rq_held(rq);
++	hmbird_tick_reset_task(p);
++}
++
+ static void switched_to_hmbird(struct rq *rq, struct task_struct *p) {}
+ 
+ int hmbird_check_setscheduler(struct task_struct *p, int policy)
+@@ -3484,17 +3427,12 @@ int hmbird_tg_online(struct task_group *tg)
+ /*
+  * Omitted operations:
+  *
+- * - check_preempt_curr: NOOP as it isn't useful in the wakeup path because the
+- *   task isn't tied to the CPU at that point. Preemption is implemented by
+- *   resetting the victim task's slice to 0 and triggering reschedule on the
+- *   target CPU.
+- *
+  * - migrate_task_rq: Unncessary as task to cpu mapping is transient.
+  *
+  * - task_fork/dead: We need fork/dead notifications for all tasks regardless of
+  *   their current sched_class. Call them directly from sched core instead.
+  *
+- * - task_woken, switched_from: Unnecessary.
++ * - task_woken: Unnecessary.
+  */
+ DEFINE_SCHED_CLASS(hmbird) = {
+ 	.enqueue_task		= enqueue_task_hmbird,
+@@ -3516,6 +3454,7 @@ DEFINE_SCHED_CLASS(hmbird) = {
+ #endif
+ 	.task_tick		= task_tick_hmbird,
+ 
++	.switched_from		= switched_from_hmbird,
+ 	.switched_to		= switched_to_hmbird,
+ 	.prio_changed		= prio_changed_hmbird,
+ 
+@@ -3777,12 +3716,16 @@ static void hmbird_ops_disable_workfn(struct kthread_work *work)
+ 	/* no task is on hmbird, turn off all the switches and flush in-progress calls */
+ 	static_branch_disable_cpuslocked(&hmbird_ops_cpu_preempt);
+ 	synchronize_rcu();
++	hmbird_tick_drain_boost();
++	hmbird_reset_timeouts();
+ 
+ 	percpu_up_write(&hmbird_fork_rwsem);
+ 	cpus_read_unlock();
+ 
+-	if (slim_walt_ctrl)
++	if (READ_ONCE(slim_walt_ctrl))
+ 		slim_walt_enable(false);
++	else
++		hmbird_uclamp_reset();
+ 
+ 	WARN_ON_ONCE(hmbird_ops_set_enable_state(HMBIRD_OPS_DISABLED) !=
+ 		HMBIRD_OPS_DISABLING);
+@@ -3935,6 +3878,8 @@ static int hmbird_ops_enable(void *unused)
+ 	percpu_down_write(&hmbird_fork_rwsem);
+ 
+ 	reset_idle_masks();
++	hmbird_uclamp_init();
++	hmbird_reset_timeouts();
+ 
+ 	/*
+ 	 * All cgroups should be initialized before letting in tasks. cgroup
+@@ -4392,6 +4337,15 @@ void __init init_sched_hmbird_class(void)
+ 	BUILD_BUG_ON(HMBIRD_RQ_IDX >= ARRAY_SIZE(cpu_rq(0)->android_oem_data1));
+ 	BUILD_BUG_ON(HMBIRD_OPS_IDX >= ARRAY_SIZE(cpu_rq(0)->android_oem_data1));
+ 	BUILD_BUG_ON(HMBIRD_RQ_IDX == HMBIRD_OPS_IDX);
++	/* PKX110 .300 OEM module ABI, independent of exported KMI. */
++	BUILD_BUG_ON(sizeof(struct hmbird_entity) != 288);
++	BUILD_BUG_ON(offsetof(struct hmbird_entity, swap_cpu) != 84);
++	BUILD_BUG_ON(offsetof(struct hmbird_entity, reserve) != 85);
++	BUILD_BUG_ON(offsetof(struct hmbird_entity, kf_tasks) != 88);
++	BUILD_BUG_ON(offsetof(struct hmbird_entity, critical_affinity_cpu) != 268);
++	BUILD_BUG_ON(sizeof(struct hmbird_dispatch_q) != 96);
++	BUILD_BUG_ON(offsetof(struct hmbird_dispatch_q, is_timeout) != 88);
++	BUILD_BUG_ON(offsetof(struct hmbird_dispatch_q, is_fatal_timeout) != 89);
+ 
+ 	/*
+ 	 * The following is to prevent the compiler from optimizing out the enum
+@@ -4417,6 +4371,8 @@ void __init init_sched_hmbird_class(void)
+ 	INIT_LIST_HEAD(&init_hmbird->watchdog_node);
+ 	init_hmbird->sticky_cpu = -1;
+ 	init_hmbird->holding_cpu = -1;
++	init_hmbird->swap_cpu = HMBIRD_SWAP_NONE;
++	init_hmbird->critical_affinity_cpu = -1;
+ 	atomic64_set(&init_hmbird->ops_state, 0);
+ 	init_hmbird->runnable_at = jiffies;
+ 	init_hmbird->slice = HMBIRD_SLICE_DFL;
+diff --git a/kernel/sched/hmbird/hmbird_f13.h b/kernel/sched/hmbird/hmbird_f13.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..1c62a1d35b3732ef109c3437bfa063dc17f32a98
+--- /dev/null
++++ b/kernel/sched/hmbird/hmbird_f13.h
+@@ -0,0 +1,56 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++#ifndef HMBIRD_F13_H
++#define HMBIRD_F13_H
++
++#include <linux/percpu.h>
++#include <linux/seq_file.h>
++
++/* build_policy.c includes the proc, shadow tick and scheduler in one TU. */
++enum hmbird_event {
++	HB_TIMEOUT_SET, HB_TIMEOUT_TAKE, HB_TIMEOUT_CLEAR,
++	HB_FATAL_SET, HB_FATAL_TAKE, HB_FATAL_CLEAR,
++	HB_EXTREME_ENTER, HB_EXTREME_EXIT,
++	HB_SWAP_SAVE, HB_SWAP_RESTORE, HB_SWAP_CONFLICT, HB_SWAP_REMOTE,
++	HB_UCLAMP_ADD, HB_UCLAMP_DEL, HB_UCLAMP_CHANGE, HB_UCLAMP_NOTIFY,
++	HB_EVENT_COUNT
++};
++
++struct hmbird_event_counts {
++	unsigned long value[HB_EVENT_COUNT];
++};
++
++static DEFINE_PER_CPU(struct hmbird_event_counts, hmbird_events);
++static bool extreme_load_mode;
++
++static inline void hmbird_count(enum hmbird_event event)
++{
++	this_cpu_inc(hmbird_events.value[event]);
++}
++
++/* Cumulative since boot. Sample deltas across switches, never reset on read. */
++static int hmbird_f13_show(struct seq_file *m, void *unused)
++{
++	static const char * const names[] = {
++		"timeout_set", "timeout_take", "timeout_clear",
++		"fatal_set", "fatal_take", "fatal_clear",
++		"extreme_enter", "extreme_exit",
++		"swap_save", "swap_restore", "swap_conflict", "swap_remote",
++		"uclamp_add", "uclamp_del", "uclamp_change", "uclamp_notify",
++	};
++	unsigned long sum[HB_EVENT_COUNT] = {};
++	int cpu, i;
++
++	BUILD_BUG_ON(ARRAY_SIZE(names) != HB_EVENT_COUNT);
++	for_each_possible_cpu(cpu) {
++		const struct hmbird_event_counts *c = &per_cpu(hmbird_events, cpu);
++
++		for (i = 0; i < HB_EVENT_COUNT; i++)
++			sum[i] += READ_ONCE(c->value[i]);
++	}
++	seq_printf(m, "extreme_active %u\n", (unsigned int)READ_ONCE(extreme_load_mode));
++	for (i = 0; i < HB_EVENT_COUNT; i++)
++		seq_printf(m, "%s %lu\n", names[i], sum[i]);
++	return 0;
++}
++
++#endif
+diff --git a/kernel/sched/hmbird/hmbird_sched_proc.c b/kernel/sched/hmbird/hmbird_sched_proc.c
+index 8c154464aefc1fd10cac40994cb727a74826142a..df458f8e4eb6e33e5f9543b31b251f7f40e38d29 100644
+--- a/kernel/sched/hmbird/hmbird_sched_proc.c
++++ b/kernel/sched/hmbird/hmbird_sched_proc.c
+@@ -14,6 +14,7 @@
+ 
+ #include "hmbird_util_track.h"
+ #include "slim.h"
++#include "hmbird_f13.h"
+ 
+ #define HMBIRD_SCHED_PROC_DIR "hmbird_sched"
+ #define SLIM_FREQ_GOV_DIR       "slim_freq_gov"
+@@ -28,6 +29,8 @@ int slim_stats;
+ int hmbirdcore_debug;
+ int slim_for_app;
+ int misfit_ds = 90;
++static int light_preiod_thres = 100; /* spelling is part of the OEM proc ABI */
++static int uclamp_ctrl;
+ unsigned int highres_tick_ctrl;
+ unsigned int highres_tick_ctrl_dbg;
+ int cpu7_tl = 70;
+@@ -268,6 +271,24 @@ static ssize_t cpu_cluster_proc_write(struct file *file, const char __user *buf,
+ }
+ HMBIRD_PROC_OPS(cpu_cluster_masks, hmbird_common_ul_open, cpu_cluster_proc_write);
+ 
++static ssize_t hmbird_uclamp_write(struct file *file, const char __user *buf,
++				    size_t count, loff_t *ppos)
++{
++	int val;
++
++	if (set_proc_buf_val(file, buf, count, &val))
++		return -EFAULT;
++
++	mutex_lock(&hmbird_ctrl_lock);
++	WRITE_ONCE(uclamp_ctrl, val);
++	if (!val)
++		hmbird_uclamp_reset();
++	mutex_unlock(&hmbird_ctrl_lock);
++	return count;
++}
++
++HMBIRD_PROC_OPS(uclamp_ctrl, hmbird_common_open, hmbird_uclamp_write);
++
+ static ssize_t slim_walt_ctrl_write(struct file *file, const char __user *buf,
+ 					size_t count, loff_t *ppos)
+ {
+@@ -660,6 +681,16 @@ static int __init hmbird_proc_init(void)
+ 					&hmbird_common_proc_ops,
+ 					&cluster_separate);
+ 
++	HMBIRD_CREATE_PROC_ENTRY_DATA("light_preiod_thres", HMBIRD_PROC_PERMISSION,
++					hmbird_dir, &hmbird_common_proc_ops,
++					&light_preiod_thres);
++	HMBIRD_CREATE_PROC_ENTRY_DATA("uclamp_ctrl", HMBIRD_PROC_PERMISSION,
++					hmbird_dir, &uclamp_ctrl_proc_ops, &uclamp_ctrl);
++
++	/* Optional observation must never remove the governor controls. */
++	if (!proc_create_single("f13_stats", 0400, hmbird_dir, hmbird_f13_show))
++		pr_warn("hmbird: unable to register f13_stats\n");
++
+ 	return 0;
+ 
+ fail:
+diff --git a/kernel/sched/hmbird/hmbird_shadow_tick.c b/kernel/sched/hmbird/hmbird_shadow_tick.c
+index 4a03e87b348daf85cbc62048425e2d9e87b13c18..e6decab6aefb238c4fb2e87d2369d79cc5d9042d 100644
+--- a/kernel/sched/hmbird/hmbird_shadow_tick.c
++++ b/kernel/sched/hmbird/hmbird_shadow_tick.c
+@@ -4,9 +4,11 @@
+  */
+ #include <linux/tick.h>
+ #include <linux/hrtimer.h>
++#include <linux/irq_work.h>
+ #include <linux/sched/hmbird_version.h>
+ #include <linux/sched/hmbird_proc_val.h>
+ 
++#include "hmbird_f13.h"
+ #include "hmbird_shadow_tick.h"
+ #include "slim.h"
+ 
+@@ -24,6 +26,8 @@ static DEFINE_PER_CPU(struct hrtimer, stt);
+ #define PERIODIC_TICK_TRIGGER (2)
+ #define TICK_INTVAL	(1000000ULL)
+ #define HMBIRD_TICK_HIT_BOOST   BIT(29)
++#define HMBIRD_TICK_HIT_REMOTE  (HMBIRD_TICK_HIT_BOOST | BIT(30))
++#define HMBIRD_SWAP_NONE        (-2) /* -1 is a valid saved ES4G target. */
+ /*
+  * restart hrtimer while resume from idle. scheduler tick may resume after 4ms,
+  * so we can't restart hrtimer in scheduler tick.
+@@ -81,36 +85,163 @@ struct tick_hit_params tick_hit_params = {
+ 	.hit_count_thres = 6,
+ };
+ 
++static bool hmbird_tick_swap_enabled(void)
++{
++	return shadow_tick_enable() && smp_load_acquire(&tick_hit_params.enable) &&
++	       READ_ONCE(isolate_ctrl);
++}
++
++/* Shared with wakeup and enqueue in hmbird.c, included next by build_policy.c. */
++static bool hmbird_target_allowed(struct task_struct *p, int cpu);
++
++static bool hmbird_tick_can_swap(struct task_struct *p)
++{
++	return hmbird_tick_swap_enabled() && p->sched_class == &hmbird_sched_class &&
++	       p->pid == p->tgid && task_is_top_task(p) &&
++	       hmbird_target_allowed(p, nr_cpu_ids - 1);
++}
++
++/* Writers hold the task's rq lock. ES4G also updates the target directly. */
++static void hmbird_tick_reset_task(struct task_struct *p)
++{
++	struct hmbird_entity *see = get_hmbird_ts(p);
++	s32 target = nr_cpu_ids - 1;
++	s32 saved = see->swap_cpu;
++
++	lockdep_assert_rq_held(task_rq(p));
++	if (saved != HMBIRD_SWAP_NONE) {
++		if (cmpxchg(&see->critical_affinity_cpu, target, saved) == target)
++			hmbird_count(HB_SWAP_RESTORE);
++		else
++			hmbird_count(HB_SWAP_CONFLICT);
++		WRITE_ONCE(see->swap_cpu, HMBIRD_SWAP_NONE);
++	}
++	see->tick_hit_count = 0;
++	see->start_jiffies = 0;
++}
++
++/* Ordinary ticks and enqueue still run after the high-res timer is stopped. */
++static void hmbird_tick_revalidate(struct task_struct *p)
++{
++	struct hmbird_entity *see = get_hmbird_ts(p);
++
++	if (unlikely(see->swap_cpu != HMBIRD_SWAP_NONE)) {
++		if (!hmbird_tick_can_swap(p) ||
++		    READ_ONCE(see->critical_affinity_cpu) != (int)nr_cpu_ids - 1)
++			hmbird_tick_reset_task(p);
++	} else if (unlikely(see->tick_hit_count) &&
++		   (!shadow_tick_enable() || !smp_load_acquire(&tick_hit_params.enable))) {
++		hmbird_tick_reset_task(p);
++	}
++}
++
++/* Wakeup selection can have only pi_lock. Defer writes to the rq-locked path. */
++static s32 hmbird_tick_target(struct task_struct *p)
++{
++	struct hmbird_entity *see = get_hmbird_ts(p);
++	s32 target = READ_ONCE(see->critical_affinity_cpu);
++	s32 saved = READ_ONCE(see->swap_cpu);
++
++	if (unlikely(saved != HMBIRD_SWAP_NONE) && target == (int)nr_cpu_ids - 1 &&
++	    !hmbird_tick_can_swap(p))
++		return saved;
++	return target;
++}
++
++static void hmbird_tick_boost_target(struct rq *rq)
++{
++	cpufreq_update_util(rq, HMBIRD_TICK_HIT_REMOTE);
++	hmbird_count(HB_SWAP_REMOTE);
++}
++
++/*
++ * cpufreq_update_util() expects the target CPU and its rq clock. Queue one
++ * coalescible event, never nest two rq locks or carry a task reference.
++ * HMBIRD disables CPU hotplug for the duration of the session.
++ */
++static void hmbird_tick_boost_irq(struct irq_work *work)
++{
++	struct rq *rq = this_rq();
++	struct rq_flags rf;
++	int cpu = cpu_of(rq);
++
++	if (cpu != (int)nr_cpu_ids - 1 || !cpu_online(cpu) || !cpu_active(cpu))
++		return;
++	rq_lock_irqsave(rq, &rf);
++	if (hmbird_tick_swap_enabled()) {
++		update_rq_clock(rq);
++		hmbird_tick_boost_target(rq);
++	}
++	rq_unlock_irqrestore(rq, &rf);
++}
++
++static struct irq_work hmbird_tick_boost_work = IRQ_WORK_INIT_HARD(hmbird_tick_boost_irq);
++
++/* Called after disabling HMBIRD and waiting for in-flight timer handlers. */
++static void hmbird_tick_drain_boost(void)
++{
++	irq_work_sync(&hmbird_tick_boost_work);
++}
++
++static void hmbird_tick_swap(struct task_struct *p, struct rq *rq)
++{
++	struct hmbird_entity *see = get_hmbird_ts(p);
++	s32 cpu = nr_cpu_ids - 1;
++	s32 old = READ_ONCE(see->critical_affinity_cpu);
++
++	if (old != cpu) {
++		if (see->swap_cpu != HMBIRD_SWAP_NONE) {
++			hmbird_tick_reset_task(p);
++			return;
++		}
++		if (old < -1 || old > S8_MAX || old >= (int)nr_cpu_ids)
++			return;
++		if (cmpxchg(&see->critical_affinity_cpu, old, cpu) != old) {
++			hmbird_count(HB_SWAP_CONFLICT);
++			hmbird_tick_reset_task(p);
++			return;
++		}
++		WRITE_ONCE(see->swap_cpu, (s8)old);
++		hmbird_count(HB_SWAP_SAVE);
++	}
++	if (cpu == cpu_of(rq))
++		hmbird_tick_boost_target(rq);
++	else
++		irq_work_queue_on(&hmbird_tick_boost_work, cpu);
++}
++
+ static void tick_hit_critical_task(struct task_struct *curr, struct rq *rq)
+ {
+ 	struct hmbird_entity *see = get_hmbird_ts(curr);
+-	if (!smp_load_acquire(&tick_hit_params.enable) || !see)
++	unsigned long now, window;
++	bool main;
++
++	if (!smp_load_acquire(&tick_hit_params.enable) || !see ||
++	    curr->sched_class != &hmbird_sched_class)
+ 		return;
+ 
+-	if ((!task_is_top_task(curr) || curr->pid != curr->tgid) &&
+-	    curr->pid != READ_ONCE(scx_systemui_pid))
++	main = task_is_top_task(curr) && curr->pid == curr->tgid;
++	if (!main && curr->pid != READ_ONCE(scx_systemui_pid))
+ 		return;
+ 
+-	if (see->tick_hit_count == 0) {
+-		if (see->start_jiffies == 0) {
+-			see->start_jiffies = jiffies;
+-			see->tick_hit_count = 1;
+-		} else {
+-			see->start_jiffies = 0;       /* status reset */
+-			see->tick_hit_count = 0;
+-		}
+-	} else {
+-		if (time_before_eq(jiffies, see->start_jiffies + READ_ONCE(tick_hit_params.jiffies_num))) {
+-			if (see->tick_hit_count < INT_MAX)
+-				see->tick_hit_count++;
+-			if (see->tick_hit_count >= READ_ONCE(tick_hit_params.hit_count_thres)) {
+-				cpufreq_update_util(rq, HMBIRD_TICK_HIT_BOOST);
+-			}
+-		} else {
+-			see->tick_hit_count = 1;
+-			see->start_jiffies = jiffies;
+-		}
++	now = jiffies;
++	window = READ_ONCE(tick_hit_params.jiffies_num);
++	if (!see->tick_hit_count || time_after(now, see->start_jiffies + window)) {
++		if (main && see->swap_cpu != HMBIRD_SWAP_NONE &&
++		    time_after(now, see->start_jiffies + 2 * window))
++			hmbird_tick_reset_task(curr);
++		see->start_jiffies = now;
++		see->tick_hit_count = 1;
++		return;
+ 	}
++	if (see->tick_hit_count < INT_MAX)
++		see->tick_hit_count++;
++	if (see->tick_hit_count < READ_ONCE(tick_hit_params.hit_count_thres))
++		return;
++
++	cpufreq_update_util(rq, HMBIRD_TICK_HIT_BOOST);
++	if (main && hmbird_tick_can_swap(curr))
++		hmbird_tick_swap(curr, rq);
+ }
+ 
+ static enum hrtimer_restart scheduler_tick_no_balance(struct hrtimer *timer)
+diff --git a/kernel/sched/hmbird/hmbird_timeout.h b/kernel/sched/hmbird/hmbird_timeout.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..7ee314e87f02aaebda1cdef0bc3975544b4d2caa
+--- /dev/null
++++ b/kernel/sched/hmbird/hmbird_timeout.h
+@@ -0,0 +1,199 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++#ifndef HMBIRD_TIMEOUT_H
++#define HMBIRD_TIMEOUT_H
++
++/* Included from hmbird.c. Deadlines are in ms, independent of runtime quotas. */
++static const u32 HMBIRD_BPF_FATAL_DEADLINE[MAX_GLOBAL_DSQS] = {
++	30, 50, 50, 50, 100, 150, 180, 250, 200, 500
++};
++static const u32 pcp_fatal_deadline = 150;
++
++static DEFINE_RAW_SPINLOCK(hmbird_extreme_lock);
++static unsigned long last_extreme_load;
++static unsigned long hmbird_last_scan;
++static DEFINE_PER_CPU(unsigned long, hmbird_last_pcp_scan);
++
++static inline int hmbird_misfit_threshold(void)
++{
++	return READ_ONCE(extreme_load_mode) ? SCHED_CAPACITY_SCALE : READ_ONCE(misfit_ds);
++}
++
++/* No DSQ lock is held here. Serialize expirations against another CPU's PCP. */
++static void hmbird_update_extreme(bool fatal, bool reset)
++{
++	unsigned long flags;
++
++	if (!fatal && !reset && !READ_ONCE(extreme_load_mode))
++		return;
++	raw_spin_lock_irqsave(&hmbird_extreme_lock, flags);
++	if (fatal && !reset && hmbird_enabled()) {
++		last_extreme_load = jiffies;
++		if (!extreme_load_mode) {
++			WRITE_ONCE(extreme_load_mode, true);
++			hmbird_count(HB_EXTREME_ENTER);
++		}
++	} else if (extreme_load_mode &&
++		   (reset || time_after(jiffies, last_extreme_load + 4))) {
++		WRITE_ONCE(extreme_load_mode, false);
++		hmbird_count(HB_EXTREME_EXIT);
++	}
++	raw_spin_unlock_irqrestore(&hmbird_extreme_lock, flags);
++}
++
++static void hmbird_set_timeouts(struct hmbird_dispatch_q *dsq, int idx,
++				bool normal, bool fatal)
++{
++	lockdep_assert_held(&dsq->lock);
++	if (dsq->is_timeout != normal) {
++		WRITE_ONCE(dsq->is_timeout, normal);
++		hmbird_count(normal ? HB_TIMEOUT_SET : HB_TIMEOUT_CLEAR);
++		hmbird_info_systrace("C|9999|dsq_%d_timeout|%d\n", idx, normal);
++	}
++	if (dsq->is_fatal_timeout != fatal) {
++		WRITE_ONCE(dsq->is_fatal_timeout, fatal);
++		hmbird_count(fatal ? HB_FATAL_SET : HB_FATAL_CLEAR);
++		hmbird_info_systrace("C|9999|dsq_%d_fatal|%d\n", idx, fatal);
++	}
++}
++
++/*
++ * The tick can promote a FIFO. A new head may only keep or clear existing
++ * flags until the next scan. Do the latter while the list is still locked,
++ * including cancellations, cpuset rescue and failed remote moves.
++ */
++static void hmbird_evaluate_head(struct hmbird_dispatch_q *dsq, int idx, bool scan)
++{
++	struct hmbird_entity *head;
++	unsigned long start, now;
++	u32 normal_ms, fatal_ms;
++	bool normal, fatal;
++
++	lockdep_assert_held(&dsq->lock);
++	if (list_empty(&dsq->fifo)) {
++		hmbird_set_timeouts(dsq, idx, false, false);
++		return;
++	}
++	if (idx < MAX_GLOBAL_DSQS) {
++		normal_ms = READ_ONCE(HMBIRD_BPF_DSQS_DEADLINE[idx]);
++		fatal_ms = HMBIRD_BPF_FATAL_DEADLINE[idx];
++	} else {
++		normal_ms = READ_ONCE(pcp_dsq_deadline);
++		fatal_ms = pcp_fatal_deadline;
++	}
++	head = list_first_entry(&dsq->fifo, struct hmbird_entity, dsq_node.fifo);
++	start = READ_ONCE(head->runnable_at);
++	now = jiffies;
++	normal = idx >= UX_COMPATIBLE_IDX && (scan || dsq->is_timeout) &&
++		 time_after(now, start + msecs_to_jiffies(normal_ms));
++	fatal = (scan || dsq->is_fatal_timeout) &&
++		time_after(now, start + msecs_to_jiffies(fatal_ms));
++	hmbird_set_timeouts(dsq, idx, normal, fatal);
++}
++
++static inline void update_timeout_stats(struct hmbird_dispatch_q *dsq)
++{
++	int idx;
++
++	/* The local DSQ has only the rq lock and is never scanned. */
++	if (dsq->id == HMBIRD_DSQ_LOCAL ||
++	    likely(!dsq->is_timeout && !dsq->is_fatal_timeout))
++		return;
++	idx = dsq_id_to_internal(dsq);
++	if (idx >= 0)
++		hmbird_evaluate_head(dsq, idx, false);
++}
++
++static bool scan_dsq_timeout(struct hmbird_dispatch_q *dsq, int idx)
++{
++	bool fatal;
++
++	raw_spin_lock(&dsq->lock);
++	hmbird_evaluate_head(dsq, idx, true);
++	fatal = dsq->is_fatal_timeout;
++	raw_spin_unlock(&dsq->lock);
++	return fatal;
++}
++
++void scan_timeout(struct rq *rq)
++{
++	int i, cpu = cpu_of(rq);
++	unsigned long now = jiffies, last;
++	bool fatal;
++
++	if (!time_after(now, per_cpu(hmbird_last_pcp_scan, cpu)))
++		return;
++	per_cpu(hmbird_last_pcp_scan, cpu) = now;
++	fatal = scan_dsq_timeout(&per_cpu(pcp_ldsq, cpu), MAX_GLOBAL_DSQS + cpu);
++
++	last = READ_ONCE(hmbird_last_scan);
++	if (time_after(now, last) && cmpxchg(&hmbird_last_scan, last, now) == last) {
++		for (i = 0; i < MAX_GLOBAL_DSQS; i++)
++			fatal |= scan_dsq_timeout(&gdsqs[i], i);
++		hmbird_update_extreme(fatal, false);
++	} else if (fatal) {
++		hmbird_update_extreme(true, false);
++	}
++}
++
++static void hmbird_clear_timeout(struct hmbird_dispatch_q *dsq, int idx)
++{
++	unsigned long flags;
++
++	raw_spin_lock_irqsave(&dsq->lock, flags);
++	hmbird_set_timeouts(dsq, idx, false, false);
++	raw_spin_unlock_irqrestore(&dsq->lock, flags);
++}
++
++/* Before publication or after draining ticks with scheduling disabled. */
++static void hmbird_reset_timeouts(void)
++{
++	unsigned long before = jiffies - 1;
++	int i, cpu;
++
++	for (i = 0; i < MAX_GLOBAL_DSQS; i++)
++		hmbird_clear_timeout(&gdsqs[i], i);
++	for_each_possible_cpu(cpu) {
++		hmbird_clear_timeout(&per_cpu(pcp_ldsq, cpu), MAX_GLOBAL_DSQS + cpu);
++		per_cpu(hmbird_last_pcp_scan, cpu) = before;
++	}
++	WRITE_ONCE(hmbird_last_scan, before);
++	hmbird_update_extreme(false, true);
++}
++
++enum hmbird_dsq_pick {
++	HB_PICK_ANY,
++	HB_PICK_TIMEOUT,
++	HB_PICK_FATAL,
++};
++
++static bool hmbird_consume_queue(struct rq *rq, struct rq_flags *rf,
++				 struct hmbird_dispatch_q *dsq, enum hmbird_dsq_pick pick);
++
++/* Cheap hint on the hot path. Validate it again under the DSQ lock. */
++static inline bool hmbird_pick_matches(struct hmbird_dispatch_q *dsq,
++				       enum hmbird_dsq_pick pick)
++{
++	if (pick == HB_PICK_FATAL)
++		return READ_ONCE(dsq->is_fatal_timeout);
++	if (pick == HB_PICK_TIMEOUT)
++		return READ_ONCE(dsq->is_timeout);
++	return true;
++}
++
++static bool consume_fatal_timeout_dsqs(struct rq *rq, struct rq_flags *rf)
++{
++	int i;
++	struct hmbird_dispatch_q *pcp = &per_cpu(pcp_ldsq, cpu_of(rq));
++
++	if (hmbird_consume_queue(rq, rf, pcp, HB_PICK_FATAL))
++		goto taken;
++	for (i = 0; i < MAX_GLOBAL_DSQS; i++)
++		if (hmbird_consume_queue(rq, rf, &gdsqs[i], HB_PICK_FATAL))
++			goto taken;
++	return false;
++taken:
++	hmbird_count(HB_FATAL_TAKE);
++	return true;
++}
++
++#endif
+diff --git a/kernel/sched/hmbird/hmbird_uclamp.h b/kernel/sched/hmbird/hmbird_uclamp.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..f3cccfd4ec494d0d3f428de9ab136655a508e1f2
+--- /dev/null
++++ b/kernel/sched/hmbird/hmbird_uclamp.h
+@@ -0,0 +1,211 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/* Private to the HMBIRD scheduler in build_policy.c. */
++#ifndef HMBIRD_UCLAMP_H
++#define HMBIRD_UCLAMP_H
++
++#ifdef CONFIG_UCLAMP_TASK
++
++#define HMBIRD_UCLAMP_EVENT	BIT(27)
++#define HMBIRD_UCLAMP_MASK	GENMASK(10, 0)
++
++struct hmbird_uclamp_cluster {
++	cpumask_t cpus;
++	int id;
++	unsigned int uclamp_min;
++	raw_spinlock_t lock;
++};
++
++/* Keep the five stock slots. Cache the mapping to allow sparse cluster IDs. */
++static struct hmbird_uclamp_cluster hmbird_clusters[5];
++static struct hmbird_uclamp_cluster *hmbird_cpu_cluster[NR_CPUS];
++static bool hmbird_clusters_ready;
++static struct irq_work hmbird_clamp_work[NR_CPUS];
++static void hmbird_uclamp_irq(struct irq_work *work);
++/* A zero request is never registered, so zero also means no live request. */
++static unsigned int hmbird_cpu_uclamp_min[NR_CPUS];
++
++/* Control path only. Never invoke a governor from a proc write or reset. */
++static void hmbird_uclamp_reset(void)
++{
++	unsigned int i;
++	int cpu;
++
++	if (!smp_load_acquire(&hmbird_clusters_ready))
++		return;
++
++	for (i = 0; i < ARRAY_SIZE(hmbird_clusters); i++) {
++		struct hmbird_uclamp_cluster *cl = &hmbird_clusters[i];
++		unsigned long flags;
++
++		raw_spin_lock_irqsave(&cl->lock, flags);
++		for_each_cpu(cpu, &cl->cpus) {
++			if (hmbird_cpu_uclamp_min[cpu]) {
++				WRITE_ONCE(hmbird_cpu_uclamp_min[cpu], 0);
++				hmbird_count(HB_UCLAMP_DEL);
++			}
++		}
++		if (cl->uclamp_min) {
++			WRITE_ONCE(cl->uclamp_min, 0);
++			hmbird_count(HB_UCLAMP_CHANGE);
++		}
++		raw_spin_unlock_irqrestore(&cl->lock, flags);
++	}
++	/* No rq, cluster or window lock is held by control callers here. */
++	for_each_possible_cpu(cpu) {
++		if (hmbird_cpu_cluster[cpu])
++			irq_work_sync(&hmbird_clamp_work[cpu]);
++	}
++}
++
++/* Serialized by hmbird_ops_enable_mutex before switching any tasks. */
++static void hmbird_uclamp_init(void)
++{
++	unsigned int i, used = 0;
++	int cpu;
++
++	if (smp_load_acquire(&hmbird_clusters_ready)) {
++		hmbird_uclamp_reset();
++		return;
++	}
++
++	for (i = 0; i < ARRAY_SIZE(hmbird_clusters); i++)
++		raw_spin_lock_init(&hmbird_clusters[i].lock);
++	for_each_possible_cpu(cpu) {
++		int id = topology_cluster_id(cpu);
++
++		for (i = 0; i < used; i++)
++			if (hmbird_clusters[i].id == id)
++				break;
++		if (id < 0 || i == ARRAY_SIZE(hmbird_clusters)) {
++			pr_warn_once("hmbird: unsupported cluster ID %d on CPU %d\n",
++				     id, cpu);
++			continue;
++		}
++		if (i == used)
++			hmbird_clusters[used++].id = id;
++		cpumask_set_cpu(cpu, &hmbird_clusters[i].cpus);
++		hmbird_clamp_work[cpu] = IRQ_WORK_INIT_HARD(hmbird_uclamp_irq);
++		hmbird_cpu_cluster[cpu] = &hmbird_clusters[i];
++	}
++	smp_store_release(&hmbird_clusters_ready, true);
++}
++
++static inline bool hmbird_uclamp_active(void)
++{
++	return READ_ONCE(uclamp_ctrl) && smp_load_acquire(&slim_walt_ctrl);
++}
++
++static void hmbird_uclamp_notify(struct rq *rq,
++				 struct hmbird_uclamp_cluster *cl)
++{
++#ifdef CONFIG_CPU_FREQ
++	struct update_util_data *data;
++	unsigned int flags;
++
++	/*
++	 * Same RCU-sched section and single lookup as cpufreq_update_util().
++	 * Only count calls that actually found a hook. A call does not imply
++	 * the governor accepts this event or changes the frequency.
++	 */
++	data = rcu_dereference_sched(*per_cpu_ptr(&cpufreq_update_util_data,
++						  cpu_of(rq)));
++	if (!data || !hmbird_enabled() || !hmbird_uclamp_active())
++		return;
++
++	flags = HMBIRD_UCLAMP_EVENT | (READ_ONCE(cl->uclamp_min) & HMBIRD_UCLAMP_MASK);
++	data->func(data, rq_clock(rq), flags);
++	hmbird_count(HB_UCLAMP_NOTIFY);
++#endif
++}
++
++/*
++ * rq may be remote during a class change or dequeue. Keep governor callbacks
++ * on the owner CPU. A coalesced notification always re-reads the latest peak.
++ */
++static void hmbird_uclamp_irq(struct irq_work *work)
++{
++	struct rq *rq = this_rq();
++	struct rq_flags rf;
++	int cpu = cpu_of(rq);
++
++	if (work != &hmbird_clamp_work[cpu] || !hmbird_uclamp_active())
++		return;
++	rq_lock_irqsave(rq, &rf);
++	update_rq_clock(rq);
++	hmbird_uclamp_notify(rq, hmbird_cpu_cluster[cpu]);
++	rq_unlock_irqrestore(rq, &rf);
++}
++
++static void hmbird_uclamp_update(struct rq *rq, unsigned int value)
++{
++	int cpu = cpu_of(rq), other;
++	struct hmbird_uclamp_cluster *cl;
++	unsigned int prev, peak;
++
++	lockdep_assert_rq_held(rq);
++	if (!hmbird_uclamp_active() ||
++	    (!value && !READ_ONCE(hmbird_cpu_uclamp_min[cpu])))
++		return;
++	if (!smp_load_acquire(&hmbird_clusters_ready))
++		return;
++	cl = hmbird_cpu_cluster[cpu];
++	if (!cl || cl->id != topology_cluster_id(cpu))
++		return;
++
++	/* rq -> cluster. Recheck both switches against concurrent reset. */
++	raw_spin_lock(&cl->lock);
++	prev = hmbird_cpu_uclamp_min[cpu];
++	if (prev == value || !hmbird_uclamp_active())
++		goto unlock;
++
++	WRITE_ONCE(hmbird_cpu_uclamp_min[cpu], value);
++	if (prev)
++		hmbird_count(HB_UCLAMP_DEL);
++	if (value)
++		hmbird_count(HB_UCLAMP_ADD);
++
++	peak = cl->uclamp_min;
++	if (value > peak) {
++		peak = value;
++	} else if (prev == peak) {
++		/* Also covers replacing a request without an intervening put. */
++		peak = 0;
++		for_each_cpu(other, &cl->cpus) {
++			peak = max(peak, hmbird_cpu_uclamp_min[other]);
++		}
++	}
++	if (peak == cl->uclamp_min)
++		goto unlock;
++
++	WRITE_ONCE(cl->uclamp_min, peak);
++	hmbird_count(HB_UCLAMP_CHANGE);
++	raw_spin_unlock(&cl->lock);
++	if (cpu == raw_smp_processor_id())
++		hmbird_uclamp_notify(rq, cl);
++	else if (hmbird_enabled() && cpu_online(cpu))
++		irq_work_queue_on(&hmbird_clamp_work[cpu], cpu);
++	return;
++unlock:
++	raw_spin_unlock(&cl->lock);
++}
++
++static inline void hmbird_uclamp_inc(struct rq *rq, struct task_struct *p)
++{
++	/* The rq lock protects this bitfield containing the requested clamp. */
++	if (READ_ONCE(uclamp_ctrl))
++		hmbird_uclamp_update(rq, p->uclamp_req[UCLAMP_MIN].value);
++}
++
++static inline void hmbird_uclamp_dec(struct rq *rq)
++{
++	if (READ_ONCE(uclamp_ctrl))
++		hmbird_uclamp_update(rq, 0);
++}
++
++#else
++static void hmbird_uclamp_reset(void) {}
++static inline void hmbird_uclamp_init(void) {}
++static inline void hmbird_uclamp_inc(struct rq *rq, struct task_struct *p) {}
++static inline void hmbird_uclamp_dec(struct rq *rq) {}
++#endif /* CONFIG_UCLAMP_TASK */
++#endif /* HMBIRD_UCLAMP_H */
+diff --git a/kernel/sched/hmbird/hmbird_util_track.c b/kernel/sched/hmbird/hmbird_util_track.c
+index 3a09827ef70da6bd74f6e94cf79b0237dda8ae76..dce92d6484a3a396927121d43ed33addaa9cca4a 100644
+--- a/kernel/sched/hmbird/hmbird_util_track.c
++++ b/kernel/sched/hmbird/hmbird_util_track.c
+@@ -599,6 +599,8 @@ void hmbird_scheduler_tick(void)
+ 	raw_spin_unlock_irqrestore(&new_sched_ravg_window_lock, flags);
+ }
+ 
++static void hmbird_uclamp_reset(void);
++
+ void slim_walt_enable(int enable)
+ {
+ 	unsigned long flags;
+@@ -608,6 +610,8 @@ void slim_walt_enable(int enable)
+ 	WRITE_ONCE(slim_walt_ctrl, 0);
+ 	WRITE_ONCE(tick_sched_clock, 0);
+ 	raw_spin_unlock_irqrestore(&new_sched_ravg_window_lock, flags);
++	/* The disabled interval can skip put_prev even on reconfiguration. */
++	hmbird_uclamp_reset();
+ 	if (!enable)
+ 		return;
+ 	hmbird_sched_stats_init();
