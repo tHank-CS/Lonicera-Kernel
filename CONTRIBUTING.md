@@ -1,5 +1,7 @@
 # Contributing
 
+[中文](CONTRIBUTING.zh.md)
+
 Lonicera is a personal project for the OnePlus 13T, maintained in spare time. Changes go through pull requests, and replies may take a while. The issue tracker is turned off.
 
 ## Making a change

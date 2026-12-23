@@ -1,5 +1,7 @@
 # Architecture
 
+[中文](ARCHITECTURE.zh.md)
+
 ## How the repository works
 
 Building Lonicera takes 33 Git projects: the kernel, the build system, compilers and tools. This repository stores their exact versions and the Lonicera patches, and creates a workspace from them.
@@ -8,7 +10,8 @@ Building Lonicera takes 33 Git projects: the kernel, the build system, compilers
 manifest/upstream.json --sync.py--> 33 pinned projects
 patches/               --apply.py-> commits on local "lonicera" branches
                        --build.sh-> Image, modules, symbols
-                       --compare.py / pack_boot.py--> check and package
+                       --compare.py--> check
+                       --pack_boot.py / pack_ak3.py--> package
 ```
 
 This keeps the repository small, preserves the link to upstream commits, and lets each component be reviewed or updated separately. `apply.py` checks the finished source trees against the ids in `manifest/patched.json`, so every workspace of a version has the same source.
@@ -20,7 +23,7 @@ This keeps the repository small, preserves the link to upstream commits, and let
 | 0001–0002 | FinaSU v2.1.1 | Built-in root, with fixed version information for repeatable builds |
 | 0003–0004 | SUSFS v2.4.0 | Hides root-related files and mounts, adjusted to work with FinaSU |
 | 0005–0009 | HMBIRD | OnePlus game scheduling class: import, integration, a fix for scheduler switching, and the behaviour of the 17.0.2.300 stock kernel |
-| 0010 | Module trust | Accepts the signed stock GKI modules |
+| 0010 | Module trust | Accepts the signed stock GKI modules of 17.0.2.300. The packaging scripts can exchange the certificate for [older systems](INSTALL.md#older-systems) |
 
 | Patches (`build/kernel`) | Purpose |
 |---|---|

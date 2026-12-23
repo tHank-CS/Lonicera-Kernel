@@ -1,5 +1,7 @@
 # Build
 
+[中文](BUILD.zh.md)
+
 ## Requirements
 
 - Linux x86-64 or WSL2, with the workspace on a native Linux filesystem such as ext4.
@@ -31,7 +33,7 @@ python3 scripts/compare.py BUILD_DIR      # the path printed by build.sh
 python3 scripts/pack_boot.py stock-boot.img Image new-boot.img
 ```
 
-This places the kernel in a copy of the stock `boot` image. See [Recovery](RECOVERY.md) before installing it.
+This places the kernel in a copy of the stock `boot` image. The result is only for the system version of that stock image. Besides 17.0.2.300, the script accepts 17.0.1.201 and 17.0.0.104. To make an AnyKernel3 ZIP instead, see [Install](INSTALL.md).
 
 ## Reproducibility
 

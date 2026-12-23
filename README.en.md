@@ -32,7 +32,7 @@ Lonicera is a custom kernel for the OnePlus 13T (PKX110, Snapdragon 8 Elite). It
 | Version | F1.3 "Solstice", 2026-12-22 |
 | Kernel | `6.6.118-android15-8-vulpisfoglia-4k` |
 | Device | OnePlus 13T (PKX110), unlocked bootloader |
-| System | ColorOS `PKX110_17.0.2.300(CN01)` |
+| System | ColorOS `PKX110_17.0.2.300(CN01)`. Experimental on 17.0.1.201 and 17.0.0.104, see [Compatibility](docs/COMPATIBILITY.md) |
 
 ## Features
 
@@ -41,6 +41,23 @@ Lonicera is a custom kernel for the OnePlus 13T (PKX110, Snapdragon 8 Elite). It
 - **HMBIRD game scheduling**, switched on by ColorOS when a supported game starts, together with the stock ES4G and SCX modules.
 - **Stock module support.** Only the kernel is replaced. Wi-Fi, camera, modem and other drivers are the original ones.
 - **Reproducible sources.** All 33 upstream projects are pinned by commit, and every change is a separate patch.
+
+## Download
+
+[F1.3-Lite](https://github.com/tHank-CS/Lonicera-Kernel/releases/tag/F1.3-Lite) is a pre-release in a FinaSU and a KernelSU variant, both without SUSFS. It is only for 17.0.2.300 and is no longer updated.
+
+F1.3 currently has to be built and packaged yourself, see [Install](docs/INSTALL.md).
+
+## Install
+
+1. Back up your data, save the stock `boot` image of your system version on a computer, and read [Recovery](docs/RECOVERY.md).
+2. Start the image once with `fastboot boot` and check root, Wi-Fi, Bluetooth and the camera. The image has to be the one for your system version, because the phone does not check this.
+3. Install the AnyKernel3 ZIP with Kernel Flasher, without unpacking it.
+4. When the installer reports a matching read-back (“写入完成，回读一致”), copy the `boot` backup from `Download` to a computer, then restart.
+
+The installer checks the model, system version and unlock state, and writes nothing if they do not match. A self-packaged F1.3 can also accept the older systems, and asks there for two confirmations with the volume keys. See [Install](docs/INSTALL.md) for packaging and the differences between versions.
+
+Installing a custom kernel can cause data loss and may affect your warranty.
 
 ## Build
 
@@ -55,8 +72,6 @@ bash scripts/build.sh ~/lonicera
 
 The build takes about 8 minutes on a 16-thread PC. See [Build](docs/BUILD.md) for details.
 
-Installing a custom kernel can cause data loss and may affect your warranty. Back up your data and the stock `boot` image first, and read [Recovery](docs/RECOVERY.md).
-
 ## Repository
 
 | Path | Contents |
@@ -64,13 +79,14 @@ Installing a custom kernel can cause data loss and may affect your warranty. Bac
 | `manifest/` | Upstream projects and build targets |
 | `patches/` | Kernel and build system patches |
 | `scripts/` | Fetch, patch, build, compare and package |
+| `installer/` | AnyKernel3 install script and its test |
 | `baseline/` | Reference hashes for each version |
 | `docs/` | Documentation |
 | `assets/` | Project banner |
 
 ## Documentation
 
-[Architecture](docs/ARCHITECTURE.md) · [Build](docs/BUILD.md) · [Compatibility](docs/COMPATIBILITY.md) · [Testing](docs/TESTING.md) · [Recovery](docs/RECOVERY.md) · [Upstream sources](docs/UPSTREAM.md) · [Known issues](docs/KNOWN_ISSUES.md) · [Licensing](docs/LICENSING.md) · [Release checklist](docs/RELEASE_CHECKLIST.md) · [Changelog](CHANGELOG.md)
+[Architecture](docs/ARCHITECTURE.md) · [Build](docs/BUILD.md) · [Install](docs/INSTALL.md) · [Compatibility](docs/COMPATIBILITY.md) · [Testing](docs/TESTING.md) · [Recovery](docs/RECOVERY.md) · [Upstream sources](docs/UPSTREAM.md) · [Known issues](docs/KNOWN_ISSUES.md) · [Licensing](docs/LICENSING.md) · [Release checklist](docs/RELEASE_CHECKLIST.md) · [Changelog](CHANGELOG.md)
 
 ## About the project
 

@@ -1,5 +1,7 @@
 # Licensing
 
+[中文](LICENSING.zh.md)
+
 Lonicera combines the Linux kernel with several third-party components. Kernel code, scripts and documentation written for Lonicera are licensed under GPL-2.0-only, the same version as Linux. Third-party components keep their original licenses, copyright notices and SPDX lines.
 
 `COPYING` and `LICENSES/` contain the license texts from the kernel source. `LICENSES/third-party/GPL-3.0` is the license file of SUSFS.
@@ -33,6 +35,14 @@ This repository distributes SUSFS as source code only. A compiled kernel combine
 
 Fourteen of the files in patch 0005 come from the [WildKernels patch collection](https://github.com/WildKernels/kernel_patches), which WildKernels [lists as GPL-2.0](https://github.com/WildKernels/GKI_KernelSU_SUSFS/blob/main/THIRD_PARTY_NOTICES.md). The fifteenth, `include/linux/sched/hmbird.h`, comes from OnePlus's kernel release. All files except `hmbird_proc_val.h` carry their own GPL-2.0 notice, and the original copyright lines are kept.
 
+## Installer
+
+| Component | License |
+|---|---|
+| `installer/anykernel.sh`, based on the AnyKernel3 template by osm0sis | AnyKernel3 license, changes GPL-2.0-only |
+| AnyKernel3 scripts, added by `pack_ak3.py` | AnyKernel3 license, included in the ZIP |
+| busybox 1.36.1, added by `pack_ak3.py` | GPL-2.0 |
+
 ## Build dependencies
 
 `sync.py` fetches these from their original hosts.
@@ -59,4 +69,6 @@ The kernel changes, scripts and documents were made by the repository owner with
 
 ## Releasing binaries
 
-A released kernel image comes with its complete source, `.config`, build scripts and license texts. The source can be recreated from the manifest and patches, and each release should also include a full source archive. Release `Image` on its own, since a packed `boot` image also contains data from the stock firmware.
+A released kernel image comes with its complete source, `.config`, build scripts and license texts. The source can be recreated from the manifest and patches, and each release should also include a full source archive. The source of busybox must be offered as well when it is part of a ZIP.
+
+A packed `boot` image and an AnyKernel3 ZIP also contain a small amount of data from the stock `boot` image: the header, the signature blocks, the AVB metadata and the public module certificates. These parts belong to the stock firmware and are not covered by the license of this project. Releasing `Image` on its own avoids them.

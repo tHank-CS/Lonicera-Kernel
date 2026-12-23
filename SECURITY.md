@@ -1,5 +1,7 @@
 # Security
 
+[中文](SECURITY.zh.md)
+
 Lonicera includes root access and runs on phones with an unlocked bootloader, so it suits development devices best.
 
 F1.3 is based on kernel 6.6.118 from the android15-6.6-2026-01 branch. Upstream security fixes are picked up when the kernel base is updated.

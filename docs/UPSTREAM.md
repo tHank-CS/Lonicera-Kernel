@@ -1,5 +1,7 @@
 # Upstream sources
 
+[中文](UPSTREAM.zh.md)
+
 `manifest/upstream.json` lists the exact commit and tree of all 33 projects.
 
 | Component | Source | Commit |

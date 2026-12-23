@@ -1,5 +1,7 @@
 # Release checklist
 
+[中文](RELEASE_CHECKLIST.zh.md)
+
 ## Source and build
 
 - [ ] Patches are up to date and the work tree is clean
@@ -14,9 +16,10 @@
 - [ ] Temporary boot: Build ID, modules, root, SELinux and kernel log
 - [ ] Installed: read-back, two restarts and a cold boot
 - [ ] The release files are the ones tested on the phone
+- [ ] `installer/test_zip.sh` passes, and the ZIP is installed once on a phone
 
 ## Release
 
 - [ ] Binaries follow the terms in [Licensing](LICENSING.md) and come with full source, `.config`, build scripts and license texts
-- [ ] Changelog, testing notes and known issues are updated
+- [ ] Changelog, testing notes and known issues are updated in English and Chinese
 - [ ] The version is tagged on `main`

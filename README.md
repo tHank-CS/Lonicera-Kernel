@@ -32,7 +32,7 @@ Lonicera 是面向一加 13T（PKX110，骁龙 8 至尊版）的自定义内核�
 | 版本 | F1.3 “Solstice”，2026-12-22 |
 | 内核 | `6.6.118-android15-8-vulpisfoglia-4k` |
 | 设备 | 一加 13T（PKX110），需解锁 BL |
-| 系统 | ColorOS `PKX110_17.0.2.300(CN01)` |
+| 系统 | ColorOS `PKX110_17.0.2.300(CN01)`，17.0.1.201 和 17.0.0.104 为实验性支持，见[兼容性](docs/COMPATIBILITY.zh.md) |
 
 ## 特性
 
@@ -41,6 +41,23 @@ Lonicera 是面向一加 13T（PKX110，骁龙 8 至尊版）的自定义内核�
 - **风驰游戏调度**，由 ColorOS 在启动受支持的游戏时自动开启，配合原厂 ES4G 和 SCX 模块工作。
 - **沿用原厂模块**，只替换内核，Wi-Fi、相机、基带等驱动保持原样。
 - **源码可复现**，33 个上游工程固定到具体提交，每项改动都是独立补丁。
+
+## 下载
+
+[F1.3-Lite](https://github.com/tHank-CS/Lonicera-Kernel/releases/tag/F1.3-Lite) 是预发布版，有 FinaSU 和 KernelSU 两种，均不含 SUSFS，只适用于 17.0.2.300。这一系列已停止更新。
+
+F1.3 目前需要自行构建和打包，见[安装说明](docs/INSTALL.zh.md)。
+
+## 安装
+
+1. 备份个人数据，把当前系统版本的原厂 `boot` 镜像存到电脑，并阅读[恢复说明](docs/RECOVERY.zh.md)。
+2. 先用 `fastboot boot` 临时引导镜像，检查 Root、Wi-Fi、蓝牙和相机。镜像必须与当前系统版本对应，手机不会替你检查。
+3. 用 Kernel Flasher 刷入 AnyKernel3 安装包，不需要解压。
+4. 看到“写入完成，回读一致”后，把 `Download` 里的 `boot` 备份复制到电脑，再重启。
+
+安装包会检查机型、系统版本和解锁状态，不符合就不写入。自行打包的 F1.3 可以支持旧版本系统，在旧版本上需要用音量键确认两次。打包方法和各版本的区别见[安装说明](docs/INSTALL.zh.md)。
+
+刷入自定义内核可能导致数据丢失，也可能影响保修。
 
 ## 构建
 
@@ -53,9 +70,7 @@ python3 scripts/apply.py ~/lonicera
 bash scripts/build.sh ~/lonicera
 ```
 
-在 16 线程的电脑上约需 8 分钟，详见[构建说明](docs/BUILD.md)。
-
-刷入自定义内核可能导致数据丢失，也可能影响保修。安装前请备份个人数据和原厂 `boot` 镜像，并阅读[恢复说明](docs/RECOVERY.md)。
+在 16 线程的电脑上约需 8 分钟，详见[构建说明](docs/BUILD.zh.md)。
 
 ## 目录
 
@@ -64,19 +79,20 @@ bash scripts/build.sh ~/lonicera
 | `manifest/` | 上游工程与构建目标 |
 | `patches/` | 内核和构建系统补丁 |
 | `scripts/` | 获取源码、打补丁、构建、对比、打包 |
+| `installer/` | AnyKernel3 安装脚本和测试 |
 | `baseline/` | 各版本的参考校验值 |
-| `docs/` | 文档（英文） |
+| `docs/` | 文档（中文和英文） |
 | `assets/` | 项目横幅 |
 
 ## 文档
 
-[架构](docs/ARCHITECTURE.md) · [构建](docs/BUILD.md) · [兼容性](docs/COMPATIBILITY.md) · [测试](docs/TESTING.md) · [恢复](docs/RECOVERY.md) · [上游来源](docs/UPSTREAM.md) · [已知问题](docs/KNOWN_ISSUES.md) · [许可](docs/LICENSING.md) · [发布清单](docs/RELEASE_CHECKLIST.md) · [更新日志](CHANGELOG.md)
+[架构](docs/ARCHITECTURE.zh.md) · [构建](docs/BUILD.zh.md) · [安装](docs/INSTALL.zh.md) · [兼容性](docs/COMPATIBILITY.zh.md) · [测试](docs/TESTING.zh.md) · [恢复](docs/RECOVERY.zh.md) · [上游来源](docs/UPSTREAM.zh.md) · [已知问题](docs/KNOWN_ISSUES.zh.md) · [许可](docs/LICENSING.zh.md) · [发布清单](docs/RELEASE_CHECKLIST.zh.md) · [更新日志](CHANGELOG.zh.md)
 
 ## 关于项目
 
 Lonicera 是个人研究项目，在作者自己的一加 13T 上开发和测试。更新时间不固定，支持范围限于这款设备。
 
-为 Lonicera 编写的内核代码、脚本和文档采用 GPL-2.0-only，第三方组件保留各自的许可证，见[许可说明](docs/LICENSING.md)。
+为 Lonicera 编写的内核代码、脚本和文档采用 GPL-2.0-only，第三方组件保留各自的许可证，见[许可说明](docs/LICENSING.zh.md)。
 
 感谢 Android 通用内核、KernelSU、FinaSU、SUSFS、一加和 WildKernels 的开发者，本项目建立在他们的工作之上。
 

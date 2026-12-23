@@ -1,6 +1,16 @@
 # Changelog
 
+[中文](CHANGELOG.zh.md)
+
 Dates are build dates. This repository starts with F1.3. Earlier versions are listed for background.
+
+## Packaging — 2026-12-23
+
+The F1.3 kernel itself is unchanged.
+
+- New AnyKernel3 packaging with `scripts/pack_ak3.py` and an installer that verifies, backs up and reads back `boot`.
+- Experimental support for 17.0.1.201 and 17.0.0.104. The module certificate is exchanged for the one of the target system, by the installer or by `scripts/pack_boot.py`.
+- F1.3-Lite pre-release with FinaSU or KernelSU. It is no longer updated.
 
 ## F1.3 "Solstice" — 2026-12-22
 
