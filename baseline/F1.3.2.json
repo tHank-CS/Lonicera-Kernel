@@ -1,0 +1,21 @@
+{
+ "version": "F1.3.2",
+ "built_utc": "2026-12-24T15:27:51Z",
+ "gnu_build_id": "3afff0d2ea821cdaf772f081f597db3f65c42978",
+ "kernel_release": "6.6.118-android15-8-vulpisfoglia-4k",
+ "boot_image": {
+  "sha256": "693311e2936820141da9d70329421d9fab659161adef5933cc69a27955051461",
+  "bytes": 100663296,
+  "note": "stock 17.0.2.300 boot container with this Image; not distributed"
+ },
+ "sha256": {
+  "Image": "2d957cdc0fd97f6f7ba2cb357672c8171cef43f91e1fb96f113d2fa0785e9dad",
+  ".config": "324d0529018b7bbe0f583cc9a071ab7f69da2d3b4edae7d252c1d8253876e477",
+  "kernel.release": "5587b62bcdd97a75762e9a9e268f5bf37e4a4b6512754629158bb8b52ac38879",
+  "Module.symvers": "bc9f9f908599bf963c06dc65e819c42a498c4d498c416d8cf46c539416fe54b7",
+  "modules.builtin": "614e7340c68198d7370986e931a86b5ed42d2aea525d33fb3e8af4429b3de4f4",
+  "modules.builtin.modinfo": "45659f25c62dc25effabe11d4a4ff296382a2199500689be3f6d28643cc8ca89",
+  "abi_symbollist": "b7d3cf846860db618635c10581e7d707e61a94eadcb82ec8a6bb751aad211c53",
+  "gki_aarch64_protected_modules": "99c6673e42caa89696ae8f93fa97416b2c781c2982ef987df07b05a0285cb378"
+ }
+}

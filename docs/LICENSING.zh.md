@@ -17,10 +17,12 @@ Lonicera 由 Linux 内核和多个第三方组件组成。为 Lonicera 编写的
 | `common` 0001 | FinaSU 附带的 nolibc | LGPL-2.1 OR MIT |
 | `common` 0002 | FinaSU 集成 | GPL-2.0-only |
 | `common` 0003 | SUSFS | GPL-3.0，依据上游许可证文件，见 [SUSFS](#susfs) |
-| `common` 0004 | 为 FinaSU 调整 SUSFS | GPL-2.0-only |
-| `common` 0005 | 风驰（HMBIRD），Copyright (c) 2024 OPlus | GPL-2.0 或 GPL-2.0-only，以各文件为准 |
-| `common` 0006–0009 | 风驰的集成和新增部分 | GPL-2.0-only |
-| `common` 0010 | 模块信任 | GPL-2.0-only |
+| `common` 0004 | 风驰（HMBIRD），Copyright (c) 2024 OPlus | GPL-2.0 或 GPL-2.0-only，以各文件为准 |
+| `common` 0005–0008 | 风驰的集成和新增部分 | GPL-2.0-only |
+| `common` 0009 | 模块信任 | GPL-2.0-only |
+| `common` 0010–0011、0015 | AutoFDO 和省电功能的设置 | GPL-2.0-only |
+| `common` 0012 | AutoFDO 采样，来自 `kernel/common` | GPL-2.0，与来源工程相同 |
+| `common` 0013–0014 | 从 Linux 主线移植的修复 | 与所改文件相同 |
 | `build/kernel` 0001–0002 | Kleaf 改动 | Apache-2.0 |
 
 ### FinaSU
@@ -31,11 +33,11 @@ Lonicera 由 Linux 内核和多个第三方组件组成。为 Lonicera 编写的
 
 补丁 0003 包含 [simonpunk](https://gitlab.com/simonpunk/susfs4ksu) 的 SUSFS v2.4.0，取自[上游来源](UPSTREAM.zh.md)中列出的提交，未作修改。它新增 3 个文件，改动 27 个现有内核文件。上游仓库以 GPL-3.0 发布，其中的内核文件没有单独的许可声明。
 
-本仓库只以源码形式分发 SUSFS。编译后的内核会把它与 Linux 结合，而 Linux 采用 GPL-2.0-only，与 GPL-3.0 不兼容。因此，包含 SUSFS 的内核成品需要 SUSFS 作者许可，允许按 GPL-2.0 使用其内核文件。这个问题在上游的 [issue 62](https://gitlab.com/simonpunk/susfs4ksu/-/work_items/62) 中尚无定论。另一种做法是构建时不使用补丁 0003 和 0004。
+本仓库只以源码形式分发 SUSFS。编译后的内核会把它与 Linux 结合，而 Linux 采用 GPL-2.0-only，与 GPL-3.0 不兼容。因此，包含 SUSFS 的内核成品需要 SUSFS 作者许可，允许按 GPL-2.0 使用其内核文件。这个问题在上游的 [issue 62](https://gitlab.com/simonpunk/susfs4ksu/-/work_items/62) 中尚无定论。另一种做法是不使用补丁 0003，并把 FinaSU 改回 Tracepoint 挂钩，因为 Inline 挂钩依赖 SUSFS。本项目没有测试过这种组合。
 
 ### 风驰源码
 
-补丁 0005 中有 14 个文件来自 [WildKernels 补丁集](https://github.com/WildKernels/kernel_patches)，WildKernels 将其[标为 GPL-2.0](https://github.com/WildKernels/GKI_KernelSU_SUSFS/blob/main/THIRD_PARTY_NOTICES.md)。第 15 个文件 `include/linux/sched/hmbird.h` 来自一加公开的内核源码。除 `hmbird_proc_val.h` 外，所有文件都自带 GPL-2.0 声明，原有版权行均已保留。
+补丁 0004 中有 14 个文件来自 [WildKernels 补丁集](https://github.com/WildKernels/kernel_patches)，WildKernels 将其[标为 GPL-2.0](https://github.com/WildKernels/GKI_KernelSU_SUSFS/blob/main/THIRD_PARTY_NOTICES.md)。第 15 个文件 `include/linux/sched/hmbird.h` 来自一加公开的内核源码。除 `hmbird_proc_val.h` 外，所有文件都自带 GPL-2.0 声明，原有版权行均已保留。
 
 ## 安装脚本
 
@@ -67,7 +69,7 @@ Lonicera 名称和 `assets/` 中的图片不在此许可范围内。项目横幅
 
 ## 开发
 
-内核改动、脚本和文档由仓库所有者借助 AI 编程工具完成。F1.3 的风驰分为两部分。补丁 0005 中的基础调度器为导入代码，约占最终风驰文件行数的 77%。其余为 Lonicera 编写：与 GKI 调度器的集成（0006），设计参照同一份 WildKernels 补丁；负载均衡回调的诊断和修复（0007 和 0008）；以及超时、CPU 交换和 uclamp 逻辑（0009），根据对 17.0.2.300 原厂内核的分析重新实现。
+内核改动、脚本和文档由仓库所有者借助 AI 编程工具完成。风驰分为两部分。补丁 0004 中的基础调度器为导入代码，约占最终风驰文件行数的 77%。其余为 Lonicera 编写：与 GKI 调度器的集成（0005），设计参照同一份 WildKernels 补丁；负载均衡回调的诊断和修复（0006 和 0007）；以及超时、CPU 交换和 uclamp 逻辑（0008），根据对 17.0.2.300 原厂内核的分析重新实现。
 
 ## 发布成品
 

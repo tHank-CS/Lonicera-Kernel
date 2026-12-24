@@ -4,6 +4,21 @@
 
 Dates are build dates. This repository starts with F1.3. Earlier versions are listed for background.
 
+## F1.3.2 — 2026-12-24 (in testing)
+
+- Lazy RCU is on by default. RCU callbacks that are not urgent are collected for up to 10 seconds and handled together. The boot parameter `rcutree.enable_rcu_lazy=0` turns it off.
+- Power-efficient workqueues are on by default. The boot parameter `workqueue.power_efficient=0` turns them off.
+- Seven fixes backported from mainline Linux, so that lazy RCU does not hold up urgent callbacks or the removal of network interfaces. See [Upstream sources](docs/UPSTREAM.md).
+
+## F1.3.1 and F1.3.1fix — 2026-12-24 (in testing)
+
+- The kernel is compiled with AutoFDO, using a profile collected by Google. F1.3.1 uses the 6.6.111 profile that comes with the source, F1.3.1fix the one from 6.6.144.
+- Five functions that stock modules probe by name are kept out of line. Otherwise USB logging, wakeup statistics and similar functions would miss events.
+
+## F1.3-Inline — 2026-12-24 (in testing)
+
+- FinaSU uses the SUSFS Inline hooks. Kernel functions call it directly, without tracepoints or a borrowed system call slot.
+
 ## Packaging — 2026-12-23
 
 The F1.3 kernel itself is unchanged.

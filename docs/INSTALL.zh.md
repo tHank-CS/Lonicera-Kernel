@@ -4,6 +4,8 @@
 
 安装 Lonicera 有两种方式，都需要已解锁的 BL，并在电脑上保存当前系统版本的原厂 `boot` 镜像。请先阅读[恢复说明](RECOVERY.zh.md)。
 
+> F1.3.2 仍在测试，目前只建议在 17.0.2.300 上临时引导。需要长期使用时，请选择 `main` 分支的 F1.3。
+
 | | `boot` 镜像 | AnyKernel3 安装包 |
 |---|---|---|
 | 制作脚本 | `scripts/pack_boot.py` | `scripts/pack_ak3.py` |

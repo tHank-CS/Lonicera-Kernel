@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""Compare a build with the F1.3 reference.
+"""Compare a build with the reference hashes of a version.
 
-  compare.py BUILD_DIR [--reference DIR]
+  compare.py BUILD_DIR [--version F1.3.2] [--reference DIR]
 
-BUILD_DIR is the path printed by build.sh. Hashes come from baseline/F1.3.json.
+BUILD_DIR is the path printed by build.sh. Hashes come from
+baseline/VERSION.json.
 With --reference (a directory with the original Image, vmlinux and System.map)
 the differing bytes of Image are also listed by symbol.
 
 Every kernel build creates a new module signing key, so Image is not expected to
 be byte-identical unless the same key is used. See docs/BUILD.md.
 """
-import argparse, bisect, collections, hashlib, json
+import argparse, bisect, collections, hashlib, json, struct
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -33,9 +34,15 @@ def outputs(d):
 
 
 def build_id(vmlinux):
+    # Read the .notes section only: other programs embedded in vmlinux have their own Build ID.
     data = vmlinux.read_bytes()
-    at = data.find(b'\x04\0\0\0\x14\0\0\0\x03\0\0\0GNU\0')
-    return data[at + 16:at + 36].hex()
+    shoff, = struct.unpack_from('<Q', data, 40)
+    size, count, names = struct.unpack_from('<HHH', data, 58)
+    rows = [struct.unpack_from('<IIQQQQ', data, shoff + i * size) for i in range(count)]
+    strings = rows[names][4]
+    notes = next(data[r[4]:r[4] + r[5]] for r in rows if data.startswith(b'.notes\0', strings + r[0]))
+    at = notes.index(b'\x04\0\0\0\x14\0\0\0\x03\0\0\0GNU\0')
+    return notes[at + 16:at + 36].hex()
 
 
 def symbols(path):
@@ -64,10 +71,11 @@ def image_diff(new, old, smap):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('build', type=Path)
+    ap.add_argument('--version', default='F1.3.2')
     ap.add_argument('--reference', type=Path)
     a = ap.parse_args()
-    ref = json.loads((ROOT / 'baseline/F1.3.json').read_text())
-    result = dict(build_id=dict(new=build_id(a.build / 'vmlinux'), f13=ref['gnu_build_id']), files={})
+    ref = json.loads((ROOT / f'baseline/{a.version}.json').read_text())
+    result = dict(build_id=dict(new=build_id(a.build / 'vmlinux'), reference=ref['gnu_build_id']), files={})
     for name, p in outputs(a.build).items():
         h = sha(p)
         result['files'][name] = 'identical' if h == ref['sha256'][name] else 'different ' + h

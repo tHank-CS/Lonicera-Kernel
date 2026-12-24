@@ -15,10 +15,12 @@ Lonicera combines the Linux kernel with several third-party components. Kernel c
 | `common` 0001 | nolibc, included in FinaSU | LGPL-2.1 OR MIT |
 | `common` 0002 | FinaSU integration | GPL-2.0-only |
 | `common` 0003 | SUSFS | GPL-3.0, from the upstream license file. See [SUSFS](#susfs) |
-| `common` 0004 | SUSFS adjustment for FinaSU | GPL-2.0-only |
-| `common` 0005 | HMBIRD, Copyright (c) 2024 OPlus | GPL-2.0 or GPL-2.0-only, per file |
-| `common` 0006–0009 | HMBIRD integration and additions | GPL-2.0-only |
-| `common` 0010 | Module trust | GPL-2.0-only |
+| `common` 0004 | HMBIRD, Copyright (c) 2024 OPlus | GPL-2.0 or GPL-2.0-only, per file |
+| `common` 0005–0008 | HMBIRD integration and additions | GPL-2.0-only |
+| `common` 0009 | Module trust | GPL-2.0-only |
+| `common` 0010–0011, 0015 | AutoFDO and power saving settings | GPL-2.0-only |
+| `common` 0012 | AutoFDO profile from `kernel/common` | GPL-2.0, as in the source project |
+| `common` 0013–0014 | Fixes backported from mainline Linux | Same as the files they change |
 | `build/kernel` 0001–0002 | Kleaf changes | Apache-2.0 |
 
 ### FinaSU
@@ -29,11 +31,11 @@ Lonicera combines the Linux kernel with several third-party components. Kernel c
 
 Patch 0003 contains SUSFS v2.4.0 by [simonpunk](https://gitlab.com/simonpunk/susfs4ksu), taken unmodified from the commit listed in [Upstream sources](UPSTREAM.md). It adds three files and changes 27 existing kernel files. The upstream repository is published under GPL-3.0, and its kernel files have no license notice of their own.
 
-This repository distributes SUSFS as source code only. A compiled kernel combines it with Linux, which is GPL-2.0-only and incompatible with GPL-3.0. Kernel binaries that include SUSFS therefore need permission from the SUSFS authors to use the kernel files under GPL-2.0. The question is open upstream in [issue 62](https://gitlab.com/simonpunk/susfs4ksu/-/work_items/62). The alternative is a build without patches 0003 and 0004.
+This repository distributes SUSFS as source code only. A compiled kernel combines it with Linux, which is GPL-2.0-only and incompatible with GPL-3.0. Kernel binaries that include SUSFS therefore need permission from the SUSFS authors to use the kernel files under GPL-2.0. The question is open upstream in [issue 62](https://gitlab.com/simonpunk/susfs4ksu/-/work_items/62). The alternative is a build without patch 0003 and with FinaSU switched back to its tracepoint hooks, because the Inline hooks depend on SUSFS. This project has not tested that combination.
 
 ### HMBIRD sources
 
-Fourteen of the files in patch 0005 come from the [WildKernels patch collection](https://github.com/WildKernels/kernel_patches), which WildKernels [lists as GPL-2.0](https://github.com/WildKernels/GKI_KernelSU_SUSFS/blob/main/THIRD_PARTY_NOTICES.md). The fifteenth, `include/linux/sched/hmbird.h`, comes from OnePlus's kernel release. All files except `hmbird_proc_val.h` carry their own GPL-2.0 notice, and the original copyright lines are kept.
+Fourteen of the files in patch 0004 come from the [WildKernels patch collection](https://github.com/WildKernels/kernel_patches), which WildKernels [lists as GPL-2.0](https://github.com/WildKernels/GKI_KernelSU_SUSFS/blob/main/THIRD_PARTY_NOTICES.md). The fifteenth, `include/linux/sched/hmbird.h`, comes from OnePlus's kernel release. All files except `hmbird_proc_val.h` carry their own GPL-2.0 notice, and the original copyright lines are kept.
 
 ## Installer
 
@@ -65,7 +67,7 @@ The Lonicera name and the artwork in `assets/` are separate from this license. T
 
 ## Development
 
-The kernel changes, scripts and documents were made by the repository owner with AI coding tools. HMBIRD in F1.3 has two parts. The base scheduler in patch 0005 is imported and makes up about 77% of the lines in the final HMBIRD files. The rest was written for Lonicera: the integration with the GKI scheduler (0006), which follows the design of the same WildKernels patch, the balance callback diagnostics and fix (0007 and 0008), and the timeout, CPU swapping and uclamp logic (0009), which was reimplemented from analysis of the stock 17.0.2.300 kernel.
+The kernel changes, scripts and documents were made by the repository owner with AI coding tools. HMBIRD has two parts. The base scheduler in patch 0004 is imported and makes up about 77% of the lines in the final HMBIRD files. The rest was written for Lonicera: the integration with the GKI scheduler (0005), which follows the design of the same WildKernels patch, the balance callback diagnostics and fix (0006 and 0007), and the timeout, CPU swapping and uclamp logic (0008), which was reimplemented from analysis of the stock 17.0.2.300 kernel.
 
 ## Releasing binaries
 

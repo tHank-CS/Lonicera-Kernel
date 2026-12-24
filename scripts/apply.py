@@ -33,7 +33,7 @@ def main():
     ws = a.workspace.resolve()
     cert = a.cert.read_bytes() if a.cert.is_file() else None
     if cert is None or hashlib.sha256(cert).hexdigest() != CERT_SHA256:
-        raise SystemExit(f'{a.cert} is missing or is not the certificate F1.3 was built with. See docs/BUILD.md.')
+        raise SystemExit(f'{a.cert} is missing or is not the certificate this version was built with. See docs/BUILD.md.')
     for path, want in json.loads((ROOT / 'manifest/patched.json').read_text()).items():
         d = ws / path
         if git(d, 'rev-parse', 'HEAD') != want['base'] or git(d, 'status', '--porcelain'):

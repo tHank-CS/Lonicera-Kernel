@@ -4,6 +4,8 @@
 
 There are two ways to install Lonicera. Both need an unlocked bootloader and the stock `boot` image of your system version on a computer. Read [Recovery](RECOVERY.md) first.
 
+> F1.3.2 is still in testing. For now, only use it with a temporary boot on 17.0.2.300. For everyday use, choose F1.3 from the `main` branch.
+
 | | `boot` image | AnyKernel3 ZIP |
 |---|---|---|
 | Made with | `scripts/pack_boot.py` | `scripts/pack_ak3.py` |

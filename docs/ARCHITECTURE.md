@@ -21,9 +21,11 @@ This keeps the repository small, preserves the link to upstream commits, and let
 | Patches (`common`) | Component | Purpose |
 |---|---|---|
 | 0001–0002 | FinaSU v2.1.1 | Built-in root, with fixed version information for repeatable builds |
-| 0003–0004 | SUSFS v2.4.0 | Hides root-related files and mounts, adjusted to work with FinaSU |
-| 0005–0009 | HMBIRD | OnePlus game scheduling class: import, integration, a fix for scheduler switching, and the behaviour of the 17.0.2.300 stock kernel |
-| 0010 | Module trust | Accepts the signed stock GKI modules of 17.0.2.300. The packaging scripts can exchange the certificate for [older systems](INSTALL.md#older-systems) |
+| 0003 | SUSFS v2.4.0 | Hides root-related files and mounts, and provides the Inline hooks used by FinaSU |
+| 0004–0008 | HMBIRD | OnePlus game scheduling class: import, integration, a fix for scheduler switching, and the behaviour of the 17.0.2.300 stock kernel |
+| 0009 | Module trust | Accepts the signed stock GKI modules of 17.0.2.300. The packaging scripts can exchange the certificate for [older systems](INSTALL.md#older-systems) |
+| 0010–0012 | AutoFDO | Optimizes the build with a profile collected by Google, and keeps five functions that stock modules probe |
+| 0013–0015 | Power saving | Turns on lazy RCU and power-efficient workqueues by default, with the mainline fixes they need |
 
 | Patches (`build/kernel`) | Purpose |
 |---|---|
@@ -38,4 +40,4 @@ Lonicera replaces the kernel inside `boot`. The stock vendor modules, system mod
 
 ColorOS decides when to use HMBIRD. During normal use the phone runs the standard scheduler. When a supported game starts, ColorOS enables HMBIRD, and the stock `oplus_bsp_game_opt.ko` module provides the ES4G and SCX parts.
 
-FinaSU starts with the kernel. If `init_boot` also contains a FinaSU module, the built-in version takes over.
+FinaSU starts with the kernel and is called directly by the kernel functions that carry the SUSFS Inline hooks. If `init_boot` also contains a FinaSU module, the built-in version takes over.
