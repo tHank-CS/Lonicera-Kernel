@@ -1,0 +1,22 @@
+build: optimize kernel_aarch64 with the upstream AutoFDO profile
+
+Give kernel_aarch64 the profile and the defconfig fragment that upstream
+already uses for kernel_aarch64_autofdo. The symbol list, trimming and
+ABI settings of kernel_aarch64 stay in force. The profile was collected
+by Google on 6.6.111, see android/gki/aarch64/afdo/README.md.
+
+License: GPL-2.0-only
+---
+diff --git a/BUILD.bazel b/BUILD.bazel
+index a0272268e6cef6a6c7f71a20a50042bdadf3003d..0cbb396e6f488b9c59252a09c03a37836999cdc3 100644
+--- a/BUILD.bazel
++++ b/BUILD.bazel
+@@ -150,6 +150,8 @@ filegroup(
+ define_common_kernels(target_configs = {
+     "kernel_aarch64": {
+         "system_trusted_key": ":pkx110-oem-gki.pem",
++        "clang_autofdo_profile": ":android/gki/aarch64/afdo/kernel.afdo",
++        "defconfig_fragments": ["arch/arm64/configs/autofdo_gki.fragment"],
+         "kmi_symbol_list_strict_mode": True,
+         "kmi_symbol_list": "android/abi_gki_aarch64",
+         "additional_kmi_symbol_lists": [":aarch64_additional_kmi_symbol_lists"],

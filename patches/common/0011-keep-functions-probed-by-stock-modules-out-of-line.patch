@@ -1,0 +1,70 @@
+keep functions probed by stock modules out of line
+
+Stock modules f_fs_ipc_log, dwc3-msm, oplus_power_hook and
+oplus_network_vip_task put kprobes on these functions by name. With the
+AutoFDO profile the compiler inlines them, so the probes fail to register
+or miss calls. Mark them noinline, which is how they were built before.
+
+License: GPL-2.0-only
+---
+diff --git a/drivers/base/power/wakeup.c b/drivers/base/power/wakeup.c
+index 0b997d397f0b2827f55fdf1159407781abf96c2f..d0a535b81f5be228ae43cfed54a5f88a09580fc2 100644
+--- a/drivers/base/power/wakeup.c
++++ b/drivers/base/power/wakeup.c
+@@ -583,7 +583,7 @@ static void wakeup_source_activate(struct wakeup_source *ws)
+  * @ws: Wakeup source to report the event for.
+  * @hard: If set, abort suspends in progress and wake up from suspend-to-idle.
+  */
+-static void wakeup_source_report_event(struct wakeup_source *ws, bool hard)
++static noinline void wakeup_source_report_event(struct wakeup_source *ws, bool hard)
+ {
+ 	ws->event_count++;
+ 	/* This is racy, but the counter is approximate anyway. */
+diff --git a/drivers/usb/dwc3/gadget.c b/drivers/usb/dwc3/gadget.c
+index ce45560adcae4dc77de09d0a87fbe3efab331743..54f8da2bc7deee6f40da20d22c4b7650c1e652cf 100644
+--- a/drivers/usb/dwc3/gadget.c
++++ b/drivers/usb/dwc3/gadget.c
+@@ -305,7 +305,7 @@ static int __dwc3_gadget_wakeup(struct dwc3 *dwc, bool async);
+  * taken when sending Start Transfer command to ensure that it's done after
+  * USB resume.
+  */
+-int dwc3_send_gadget_ep_cmd(struct dwc3_ep *dep, unsigned int cmd,
++noinline int dwc3_send_gadget_ep_cmd(struct dwc3_ep *dep, unsigned int cmd,
+ 		struct dwc3_gadget_ep_cmd_params *params)
+ {
+ 	const struct usb_endpoint_descriptor *desc = dep->endpoint.desc;
+diff --git a/drivers/usb/gadget/function/f_fs.c b/drivers/usb/gadget/function/f_fs.c
+index 14424e395f2a96df73b76b58917180bbf481ebb1..1d0df1451cc0d9c9602e9c8e420af5485303dc9d 100644
+--- a/drivers/usb/gadget/function/f_fs.c
++++ b/drivers/usb/gadget/function/f_fs.c
+@@ -939,7 +939,7 @@ static ssize_t __ffs_epfile_read_data(struct ffs_epfile *epfile,
+ 	return ret;
+ }
+ 
+-static ssize_t ffs_epfile_io(struct file *file, struct ffs_io_data *io_data)
++static noinline ssize_t ffs_epfile_io(struct file *file, struct ffs_io_data *io_data)
+ {
+ 	struct ffs_epfile *epfile = file->private_data;
+ 	struct usb_request *req;
+@@ -1656,7 +1656,7 @@ static void ffs_data_get(struct ffs_data *ffs)
+ 	refcount_inc(&ffs->ref);
+ }
+ 
+-static void ffs_data_opened(struct ffs_data *ffs)
++static noinline void ffs_data_opened(struct ffs_data *ffs)
+ {
+ 	refcount_inc(&ffs->ref);
+ 	if (atomic_add_return(1, &ffs->opened) == 1 &&
+diff --git a/net/core/datagram.c b/net/core/datagram.c
+index 9a478b9dd6d8a2de7fc64efe01bc1e5c4ab3b121..a11a756b60197624291a33c24ada77c850907223 100644
+--- a/net/core/datagram.c
++++ b/net/core/datagram.c
+@@ -528,7 +528,7 @@ static size_t simple_copy_to_iter(const void *addr, size_t bytes,
+  *	@to: iovec iterator to copy to
+  *	@len: amount of data to copy from buffer to iovec
+  */
+-int skb_copy_datagram_iter(const struct sk_buff *skb, int offset,
++noinline int skb_copy_datagram_iter(const struct sk_buff *skb, int offset,
+ 			   struct iov_iter *to, int len)
+ {
+ 	trace_skb_copy_datagram_iovec(skb, len);
