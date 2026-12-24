@@ -19,7 +19,7 @@ from pathlib import Path
 from pack_boot import CERT_SIZE, NATIVE, PAGE, SIZE, SYSTEMS, find_cert, identify, need, pack, sha, stock_cert
 
 ROOT = Path(__file__).resolve().parent.parent
-TITLE = 'Lonicera F1.3 + FinaSU 2.1.1 + SUSFS 2.4.0'
+TITLE = 'Lonicera F1.3fix + FinaSU 2.1.1 + SUSFS 2.4.0'
 AK3_COMMIT = '41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1'
 BUSYBOX_SHA256 = '4d60ab3f5a59ebb2ca863f2f514e6924401b581e9b64f602665c008177626651'
 FINGERPRINT = 'OnePlus/PKX110/OP60F5L1:17/AP3A.240617.008/%s:user/release-keys'
