@@ -25,7 +25,7 @@ python3 scripts/compare.py BUILD_DIR      # the path printed by build.sh
 2. `sync.py` fetches the pinned projects. To work offline, add `--mirror DIR` with the path of an existing `repo` checkout.
 3. `apply.py` applies the patches as commits and checks the result.
 4. `build.sh` builds the kernel and modules. Logs are saved in `out/lonicera-logs/`.
-5. `compare.py` compares the build with the reference hashes of F1.3.
+5. `compare.py` compares the build with the reference hashes of F1.3fix. For another version in `baseline/`, add `--version`.
 
 ## Create a boot image
 
@@ -40,6 +40,8 @@ This places the kernel in a copy of the stock `boot` image. The result is only f
 A clean rebuild of F1.3 gives the same source trees, `.config`, `Module.symvers`, `System.map` and symbol lists as the original. The 96 GKI modules match apart from their signatures.
 
 `Image` differs in about 1,100 of 37,333,504 bytes. Every build generates a new module signing key, so the embedded certificate and the Build ID change each time.
+
+These are the results for F1.3. A second full build of F1.3fix has not been made.
 
 ## Development
 

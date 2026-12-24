@@ -25,7 +25,7 @@ python3 scripts/compare.py BUILD_DIR      # build.sh 输出的路径
 2. `sync.py` 获取固定版本的工程。需要离线工作时，用 `--mirror DIR` 指定已有的 `repo` 检出目录。
 3. `apply.py` 把补丁应用为提交，并核对结果。
 4. `build.sh` 构建内核和模块，日志保存在 `out/lonicera-logs/`。
-5. `compare.py` 将构建结果与 F1.3 的参考校验值对比。
+5. `compare.py` 将构建结果与 F1.3fix 的参考校验值对比。要与 `baseline/` 中的其他版本对比，请加上 `--version`。
 
 ## 制作 boot 镜像
 
@@ -40,6 +40,8 @@ python3 scripts/pack_boot.py stock-boot.img Image new-boot.img
 从头重新构建 F1.3，得到的源码树、`.config`、`Module.symvers`、`System.map` 和符号列表都与原版相同。96 个 GKI 模块除签名外一致。
 
 `Image` 的 37,333,504 字节中约有 1,100 字节不同。每次构建都会生成新的模块签名密钥，所以内嵌证书和 Build ID 每次都会变化。
+
+以上是 F1.3 的结果，F1.3fix 没有做过第二次完整构建。
 
 ## 开发
 

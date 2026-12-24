@@ -19,6 +19,7 @@ Lonicera combines the Linux kernel with several third-party components. Kernel c
 | `common` 0005 | HMBIRD, Copyright (c) 2024 OPlus | GPL-2.0 or GPL-2.0-only, per file |
 | `common` 0006–0009 | HMBIRD integration and additions | GPL-2.0-only |
 | `common` 0010 | Module trust | GPL-2.0-only |
+| `common` 0011 | SUSFS fix, backported from upstream | GPL-3.0, like patch 0003 |
 | `build/kernel` 0001–0002 | Kleaf changes | Apache-2.0 |
 
 ### FinaSU
@@ -27,9 +28,9 @@ Lonicera combines the Linux kernel with several third-party components. Kernel c
 
 ### SUSFS
 
-Patch 0003 contains SUSFS v2.4.0 by [simonpunk](https://gitlab.com/simonpunk/susfs4ksu), taken unmodified from the commit listed in [Upstream sources](UPSTREAM.md). It adds three files and changes 27 existing kernel files. The upstream repository is published under GPL-3.0, and its kernel files have no license notice of their own.
+Patch 0003 contains SUSFS v2.4.0 by [simonpunk](https://gitlab.com/simonpunk/susfs4ksu), taken unmodified from the commit listed in [Upstream sources](UPSTREAM.md). It adds three files and changes 27 existing kernel files. The upstream repository is published under GPL-3.0, and its kernel files have no license notice of their own. Patch 0011 is a later fix from the same repository.
 
-This repository distributes SUSFS as source code only. A compiled kernel combines it with Linux, which is GPL-2.0-only and incompatible with GPL-3.0. Kernel binaries that include SUSFS therefore need permission from the SUSFS authors to use the kernel files under GPL-2.0. The question is open upstream in [issue 62](https://gitlab.com/simonpunk/susfs4ksu/-/work_items/62). The alternative is a build without patches 0003 and 0004.
+This repository distributes SUSFS as source code only. A compiled kernel combines it with Linux, which is GPL-2.0-only and incompatible with GPL-3.0. Kernel binaries that include SUSFS therefore need permission from the SUSFS authors to use the kernel files under GPL-2.0. The question is open upstream in [issue 62](https://gitlab.com/simonpunk/susfs4ksu/-/work_items/62). The alternative is a build without patches 0003, 0004 and 0011.
 
 ### HMBIRD sources
 

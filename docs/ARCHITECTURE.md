@@ -24,6 +24,7 @@ This keeps the repository small, preserves the link to upstream commits, and let
 | 0003–0004 | SUSFS v2.4.0 | Hides root-related files and mounts, adjusted to work with FinaSU |
 | 0005–0009 | HMBIRD | OnePlus game scheduling class: import, integration, a fix for scheduler switching, and the behaviour of the 17.0.2.300 stock kernel |
 | 0010 | Module trust | Accepts the signed stock GKI modules of 17.0.2.300. The packaging scripts can exchange the certificate for [older systems](INSTALL.md#older-systems) |
+| 0011 | SUSFS fix | Compares the type number in the table of hidden SELinux types, backported from upstream |
 
 | Patches (`build/kernel`) | Purpose |
 |---|---|

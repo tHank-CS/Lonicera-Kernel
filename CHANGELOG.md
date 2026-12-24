@@ -4,6 +4,12 @@
 
 Dates are build dates. This repository starts with F1.3. Earlier versions are listed for background.
 
+## F1.3fix — 2026-12-24
+
+- SUSFS: fixed the table of hidden SELinux types. With "SELinux Hide" switched on in the manager, some normal SELinux types could be treated as hidden, because the table only checked whether a slot was in use. This is a backport of the upstream fix, see [Upstream sources](docs/UPSTREAM.md). All versions from F1.0 to F1.3 are affected. "SELinux Hide" is off by default, and the faulty check is not used while it is off.
+
+Everything else is the same as in F1.3.
+
 ## Packaging — 2026-12-23
 
 The F1.3 kernel itself is unchanged.

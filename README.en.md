@@ -4,7 +4,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-F1.3%20Solstice-B7791F?style=flat-square" alt="Version: F1.3 Solstice">
+  <img src="https://img.shields.io/badge/Version-F1.3fix%20Solstice-B7791F?style=flat-square" alt="Version: F1.3fix Solstice">
   <img src="https://img.shields.io/badge/Device-OnePlus%2013T-F5010C?style=flat-square&amp;logo=oneplus&amp;logoColor=white" alt="Device: OnePlus 13T">
   <img src="https://img.shields.io/badge/SoC-SM8750-3253DC?style=flat-square" alt="SoC: SM8750">
   <img src="https://img.shields.io/badge/ColorOS-17.0.2.300-00A862?style=flat-square" alt="ColorOS: 17.0.2.300">
@@ -29,7 +29,7 @@ Lonicera is a custom kernel for the OnePlus 13T (PKX110, Snapdragon 8 Elite). It
 
 | | |
 |---|---|
-| Version | F1.3 "Solstice", 2026-12-22 |
+| Version | F1.3fix "Solstice", 2026-12-24 |
 | Kernel | `6.6.118-android15-8-vulpisfoglia-4k` |
 | Device | OnePlus 13T (PKX110), unlocked bootloader |
 | System | ColorOS `PKX110_17.0.2.300(CN01)`. Experimental on 17.0.1.201 and 17.0.0.104, see [Compatibility](docs/COMPATIBILITY.md) |
@@ -46,7 +46,7 @@ Lonicera is a custom kernel for the OnePlus 13T (PKX110, Snapdragon 8 Elite). It
 
 [F1.3-Lite](https://github.com/tHank-CS/Lonicera-Kernel/releases/tag/F1.3-Lite) is a pre-release in a FinaSU and a KernelSU variant, both without SUSFS. It is only for 17.0.2.300 and is no longer updated.
 
-F1.3 currently has to be built and packaged yourself, see [Install](docs/INSTALL.md).
+F1.3fix currently has to be built and packaged yourself, see [Install](docs/INSTALL.md).
 
 ## Install
 
@@ -55,7 +55,7 @@ F1.3 currently has to be built and packaged yourself, see [Install](docs/INSTALL
 3. Install the AnyKernel3 ZIP with Kernel Flasher, without unpacking it.
 4. When the installer reports a matching read-back (“写入完成，回读一致”), copy the `boot` backup from `Download` to a computer, then restart.
 
-The installer checks the model, system version and unlock state, and writes nothing if they do not match. A self-packaged F1.3 can also accept the older systems, and asks there for two confirmations with the volume keys. See [Install](docs/INSTALL.md) for packaging and the differences between versions.
+The installer checks the model, system version and unlock state, and writes nothing if they do not match. A self-packaged F1.3fix can also accept the older systems, and asks there for two confirmations with the volume keys. See [Install](docs/INSTALL.md) for packaging and the differences between versions.
 
 Installing a custom kernel can cause data loss and may affect your warranty.
 

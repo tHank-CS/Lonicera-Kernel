@@ -2,13 +2,16 @@
 
 [中文](COMPATIBILITY.zh.md)
 
-F1.3 is made for the OnePlus 13T (PKX110) on ColorOS `PKX110_17.0.2.300(CN01)` with an unlocked bootloader.
+Lonicera is made for the OnePlus 13T (PKX110) on ColorOS `PKX110_17.0.2.300(CN01)` with an unlocked bootloader.
+
+The table shows the results for F1.3. F1.3fix has been started with a temporary boot on slot A of 17.0.2.300, see [Testing](TESTING.md).
 
 | Configuration | Status |
 |---|---|
 | PKX110, 17.0.2.300, slot A | Tested |
 | Stock kernel modules of 17.0.2.300 | Tested |
 | FinaSU 2.1.1 with the matching manager | Tested |
+| FinaSU manager 2.2.0 | Tested with F1.3fix. "Path Hide" is not available with this kernel |
 | Stock ES4G and SCX modules with HMBIRD | Tested |
 | PKX110, 17.0.2.300, slot B | Untested |
 | PKX110, 17.0.1.201 and 17.0.0.104 | Experimental. Checked offline, not yet started on a phone. The `boot` image has to match the version |
@@ -27,6 +30,8 @@ F1.3 was compared with the stock kernel modules in the full packages. For the tw
 | Symbol CRCs, recovery | 25,124 / 25,124 | 25,282 / 25,282 | 25,326 / 25,326 |
 | Signed system modules accepted | 96 / 96 | 96 / 96 | 96 / 96 |
 | HMBIRD structures of the stock kernel, compared with 17.0.2.300 | Same | Same | Reference |
+
+F1.3fix gives the same symbol and signature results on all three systems.
 
 These results make it likely that the modules load. They do not show that the phone starts or that every function works.
 

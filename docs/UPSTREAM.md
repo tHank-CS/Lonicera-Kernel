@@ -12,6 +12,7 @@
 | Other 30 projects | Android CI build 16683816, `kernel_aarch64` | See the manifest |
 | FinaSU v2.1.1 | [LyraVoid/FinaSU](https://github.com/LyraVoid/FinaSU) | `19ab34b16668c09dc62a544b1d6f500712c61807` |
 | SUSFS v2.4.0 | [simonpunk/susfs4ksu](https://gitlab.com/simonpunk/susfs4ksu), `gki-android15-6.6` | `ec03d0c73b821afa1d5037d6d493216f59744fcb` |
+| SUSFS, SELinux type table fix (patch 0011) | Same repository | `76117ca5eeb34b744c5c13be6cd5aa3ab8f60ab6` |
 | HMBIRD, 14 files | [WildKernels/kernel_patches](https://github.com/WildKernels/kernel_patches), `oneplus/hmbird/fengchi_OP13T_A16.patch` | `14baf6a7b405cb60405cbbed4dfa6909003cca33` |
 | HMBIRD, `include/linux/sched/hmbird.h` | [OnePlusOSS/android_kernel_common_oneplus_sm8750](https://github.com/OnePlusOSS/android_kernel_common_oneplus_sm8750) | `4d611c32bedc11cf3ae46aa5e815dfe35707b93f` |
 

@@ -12,6 +12,7 @@
 | 其余 30 个工程 | Android CI 构建 16683816，`kernel_aarch64` | 见清单 |
 | FinaSU v2.1.1 | [LyraVoid/FinaSU](https://github.com/LyraVoid/FinaSU) | `19ab34b16668c09dc62a544b1d6f500712c61807` |
 | SUSFS v2.4.0 | [simonpunk/susfs4ksu](https://gitlab.com/simonpunk/susfs4ksu)，`gki-android15-6.6` | `ec03d0c73b821afa1d5037d6d493216f59744fcb` |
+| SUSFS 的 SELinux 类型表修复（补丁 0011） | 同一仓库 | `76117ca5eeb34b744c5c13be6cd5aa3ab8f60ab6` |
 | 风驰，14 个文件 | [WildKernels/kernel_patches](https://github.com/WildKernels/kernel_patches)，`oneplus/hmbird/fengchi_OP13T_A16.patch` | `14baf6a7b405cb60405cbbed4dfa6909003cca33` |
 | 风驰，`include/linux/sched/hmbird.h` | [OnePlusOSS/android_kernel_common_oneplus_sm8750](https://github.com/OnePlusOSS/android_kernel_common_oneplus_sm8750) | `4d611c32bedc11cf3ae46aa5e815dfe35707b93f` |
 
