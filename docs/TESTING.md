@@ -22,20 +22,21 @@ In the game sessions, HMBIRD handled 292 queue timeouts and completed all pendin
 
 ## F1.3fix
 
-F1.3fix was started once with a temporary boot on 2026-12-24, on the same phone and system. It has GNU Build ID `c960229042d1bca3c8f4857df17952f8a1702120`.
+F1.3fix was tested on 2026-12-24 on the same phone and system, first with a temporary boot, then installed to `boot_a` with the AnyKernel3 ZIP and restarted three times. It has GNU Build ID `c960229042d1bca3c8f4857df17952f8a1702120`.
 
 - All 700 modules loaded, root worked and SELinux was enforcing.
-- The kernel log had no crashes or lockups and no warnings that F1.3 does not have.
+- The kernel log had no crashes or lockups. The only warning not seen in the F1.3 test log is one in `mm/slub.c`, which also occurs with the stock kernel.
 - No problems were found in use afterwards. This was a general check, not a repeat of the F1.3 tests above.
-- The fix itself was tested on a computer with the lookup code of both versions. F1.3 took 25 normal SELinux types for hidden ones, F1.3fix none, and the five hidden types were still recognised. "SELinux Hide" was off on the phone, so the fix has not been used there.
-- It has not been installed to `boot`.
+- After the installation, `boot_a` matched the tested image, and the backup made by the installer matched the previous `boot`.
+- The fix was tested on the phone with "Hide SELinux modification" (SELinux Hide) switched on. With an app UID, the kernel hid only the five types it should hide. All 4,634 types of the system were still found.
+- With the lookup code of F1.3, tested on a computer, 25 other type numbers are also treated as hidden. On 17.0.2.300, 18 of them belong to real types, for example `camera_config_prop`.
 
 ## Still to test
 
-- "SELinux Hide" on a phone with F1.3fix.
+- A cold boot of F1.3fix, and longer use of it with "Hide SELinux modification" switched on.
 - Phone calls, wall charging and overnight standby.
 - Recovery, fastbootd and charging while powered off.
-- The AnyKernel3 installer on a phone, including the volume key prompts. It has only been tested with stand-in partitions.
+- The volume key prompts of the AnyKernel3 installer on a phone, which appear on the two older systems. They have only been tested with stand-in partitions.
 - Startup, Wi-Fi, Bluetooth and HMBIRD on 17.0.1.201 and 17.0.0.104.
 - HMBIRD fatal timeouts, extreme mode, CPU swapping and uclamp requests, which need heavier game loads.
 - Performance, temperature and battery comparisons with the stock kernel.
