@@ -39,6 +39,6 @@ The F1.3 kernel itself is unchanged.
 
 ## F1.1 and earlier — 2026-12-21 to 2026-12-22
 
-- F1.1: SUSFS v2.4.0 added.
-- F1.0: FinaSU v2.1.1 built in.
-- F0.9: Plain GKI kernel that accepts the stock signed modules.
+- F1.1: FinaSU updated to v2.1.1.
+- F1.0: SUSFS v2.4.0 added.
+- F0.9: GKI kernel with FinaSU v2.1.0 built in that accepts the stock signed modules.
