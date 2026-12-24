@@ -1,0 +1,76 @@
+net: use call_rcu_hurry() where a device reference is held
+
+Backport to 6.6, needed once call_rcu() is lazy by default:
+c4e86b4363ac net: add two more call_rcu_hurry()
+61f5338d6267 inet: use call_rcu_hurry() in inet_free_ifa()
+b5327b9a300e ipv6: use call_rcu_hurry() in fib6_info_release()
+fff6e6accdb7 ipv6: anycast: use call_rcu_hurry() in aca_put()
+Lazy release of these references delays network device removal.
+
+License: GPL-2.0-only
+---
+diff --git a/include/net/ip6_fib.h b/include/net/ip6_fib.h
+index 35afec03046bf0c677770518b58e3043d2c853b7..1d769662005639d94f1950643611d363589b1ea1 100644
+--- a/include/net/ip6_fib.h
++++ b/include/net/ip6_fib.h
+@@ -346,7 +346,7 @@ static inline bool fib6_info_hold_safe(struct fib6_info *f6i)
+ static inline void fib6_info_release(struct fib6_info *f6i)
+ {
+ 	if (f6i && refcount_dec_and_test(&f6i->fib6_ref))
+-		call_rcu(&f6i->rcu, fib6_info_destroy_rcu);
++		call_rcu_hurry(&f6i->rcu, fib6_info_destroy_rcu);
+ }
+ 
+ enum fib6_walk_state {
+diff --git a/include/net/nexthop.h b/include/net/nexthop.h
+index 2b12725de9c094f6ac89831576a2556d5dad5e64..f08c7f66cdbc2115a29bb76cfae443171de55cff 100644
+--- a/include/net/nexthop.h
++++ b/include/net/nexthop.h
+@@ -237,7 +237,7 @@ static inline bool nexthop_get(struct nexthop *nh)
+ static inline void nexthop_put(struct nexthop *nh)
+ {
+ 	if (refcount_dec_and_test(&nh->refcnt))
+-		call_rcu(&nh->rcu, nexthop_free_rcu);
++		call_rcu_hurry(&nh->rcu, nexthop_free_rcu);
+ }
+ 
+ static inline bool nexthop_cmp(const struct nexthop *nh1,
+diff --git a/net/ipv4/devinet.c b/net/ipv4/devinet.c
+index 798497c8b1923ecf2a246e955e0a0a19b3fcd4dc..59281fefb862a6830b47b568017ea7a3f1b22248 100644
+--- a/net/ipv4/devinet.c
++++ b/net/ipv4/devinet.c
+@@ -231,7 +231,7 @@ static void inet_rcu_free_ifa(struct rcu_head *head)
+ 
+ static void inet_free_ifa(struct in_ifaddr *ifa)
+ {
+-	call_rcu(&ifa->rcu_head, inet_rcu_free_ifa);
++	call_rcu_hurry(&ifa->rcu_head, inet_rcu_free_ifa);
+ }
+ 
+ static void in_dev_free_rcu(struct rcu_head *head)
+diff --git a/net/ipv4/fib_semantics.c b/net/ipv4/fib_semantics.c
+index 233d9d0437c27894f99cba1288a14b0c6e06063d..2b57cd2b96e2afe3280be193cda168d07848bc35 100644
+--- a/net/ipv4/fib_semantics.c
++++ b/net/ipv4/fib_semantics.c
+@@ -254,7 +254,7 @@ void free_fib_info(struct fib_info *fi)
+ 		return;
+ 	}
+ 
+-	call_rcu(&fi->rcu, free_fib_info_rcu);
++	call_rcu_hurry(&fi->rcu, free_fib_info_rcu);
+ }
+ EXPORT_SYMBOL_GPL(free_fib_info);
+ 
+diff --git a/net/ipv6/anycast.c b/net/ipv6/anycast.c
+index bb17f484ee2cde62632f95fc3b3370618b116049..5a3fc675853ce79d06aee90d159f1bad82ea1dc9 100644
+--- a/net/ipv6/anycast.c
++++ b/net/ipv6/anycast.c
+@@ -253,7 +253,7 @@ static void aca_free_rcu(struct rcu_head *h)
+ static void aca_put(struct ifacaddr6 *ac)
+ {
+ 	if (refcount_dec_and_test(&ac->aca_refcnt)) {
+-		call_rcu(&ac->rcu, aca_free_rcu);
++		call_rcu_hurry(&ac->rcu, aca_free_rcu);
+ 	}
+ }
+ 

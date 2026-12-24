@@ -1,0 +1,28 @@
+arm64: gki_defconfig: batch RCU callbacks and use power-efficient workqueues
+
+Drop RCU_LAZY_DEFAULT_OFF and set WQ_POWER_EFFICIENT_DEFAULT. Both can be
+turned off at boot with rcutree.enable_rcu_lazy=0 and
+workqueue.power_efficient=0.
+
+License: GPL-2.0-only
+---
+diff --git a/arch/arm64/configs/gki_defconfig b/arch/arm64/configs/gki_defconfig
+index 27848a6636233c797abc04b5b434d71378650722..e13069c424d568b324712a721e9fefc5ad0f68b4 100644
+--- a/arch/arm64/configs/gki_defconfig
++++ b/arch/arm64/configs/gki_defconfig
+@@ -21,7 +21,6 @@ CONFIG_RCU_EXPERT=y
+ CONFIG_RCU_BOOST=y
+ CONFIG_RCU_NOCB_CPU=y
+ CONFIG_RCU_LAZY=y
+-CONFIG_RCU_LAZY_DEFAULT_OFF=y
+ CONFIG_IKCONFIG=y
+ CONFIG_IKCONFIG_PROC=y
+ CONFIG_IKHEADERS=m
+@@ -78,6 +77,7 @@ CONFIG_PM_WAKELOCKS_LIMIT=0
+ # CONFIG_PM_WAKELOCKS_GC is not set
+ CONFIG_PM_DEBUG=y
+ CONFIG_PM_ADVANCED_DEBUG=y
++CONFIG_WQ_POWER_EFFICIENT_DEFAULT=y
+ CONFIG_ENERGY_MODEL=y
+ CONFIG_CPU_IDLE=y
+ CONFIG_CPU_IDLE_GOV_MENU=y
