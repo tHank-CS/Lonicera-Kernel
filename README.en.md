@@ -29,12 +29,12 @@ Lonicera is a custom kernel for the OnePlus 13T (PKX110, Snapdragon 8 Elite). It
 
 | | |
 |---|---|
-| Version | F1.3.2fix, 2026-12-24, in testing. The stable version is F1.3fix "Solstice" on the [`main` branch](https://github.com/tHank-CS/Lonicera-Kernel/tree/main) |
+| Version | F1.3.2fix, 2026-12-24, in testing. The stable version is F1.3fix "Solstice" on the 🟢 [`main` branch](https://github.com/tHank-CS/Lonicera-Kernel/tree/main) |
 | Kernel | `6.6.118-android15-8-vulpisfoglia-4k` |
 | Device | OnePlus 13T (PKX110), unlocked bootloader |
 | System | ColorOS `PKX110_17.0.2.300(CN01)`. 17.0.1.201 and 17.0.0.104 have only been checked offline. See [Compatibility](docs/COMPATIBILITY.md) |
 
-Conservative changes go to `dev` and experiments that may affect compatibility go to `exp`. F1.3.2fix is their first shared baseline. See [Testing](docs/TESTING.md) and [Branches and roadmap](docs/BRANCHES.md).
+Conservative changes go to 🟡 `dev` and experiments that may affect compatibility go to 🔴 `exp`. F1.3.2fix is their first shared baseline. See [Testing](docs/TESTING.md) and [Branches and roadmap](docs/BRANCHES.md).
 
 ## Features
 

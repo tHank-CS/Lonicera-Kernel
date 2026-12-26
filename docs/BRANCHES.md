@@ -5,9 +5,9 @@
 
 | Branch | Purpose | Changes |
 |---|---|---|
-| `main` | Daily use | Versions and maintenance fixes tested on the phone |
-| `dev` | Conservative development and release candidates | Tuning that preserves stock compatibility, focused upstream fixes and validated experiments |
-| `exp` | Experiments | New algorithms, global compiler options, full kernel updates and subsystem replacements. Builds may fail to boot |
+| 🟢 `main` | Daily use | Versions and maintenance fixes tested on the phone |
+| 🟡 `dev` | Conservative development and release candidates | Tuning that preserves stock compatibility, focused upstream fixes and validated experiments |
+| 🔴 `exp` | Experiments | New algorithms, global compiler options, full kernel updates and subsystem replacements. Builds may fail to boot |
 
 On 2026-12-26, `main` stayed on F1.3fix. Commit `af1497a` on `dev` brought the same SUSFS fix to F1.3.2, producing F1.3.2fix. After the documentation update, `exp` branched from the tip of `dev`. The first experiments use [F1.3.2fix](../baseline/F1.3.2fix.json) as their control. See [Testing](TESTING.md) for coverage.
 
@@ -17,15 +17,15 @@ Choose by scope. Switching the default between the existing CUBIC and BBR algori
 
 | Proposed stage | Branch | What to compare |
 |---|---|---|
-| F1.3.3 | `dev` | Compare CUBIC with BBR, then FQ with FQ-CoDel. Check latency under load and network handoffs |
-| F1.3.4 | `dev` | Compare the available MQ-Deadline, Kyber, BFQ and `none` options, both idle and with background writes |
-| F1.3.5 | `dev` | Test VFS caching, MGLRU working set protection and swap readahead separately. Track app reloads and memory pressure |
-| F1.3.6 | `dev` | Investigate unnecessary wakeups and assess focused fixes for CPU idle, timers and workqueues |
-| F1.3.7 | `dev` | Evaluate F2FS garbage collection and in-place update settings. Check latency, write volume and data integrity |
-| First experiment | `exp` | Add ADIOS as an optional I/O scheduler, retain the stock default and compare schedulers on the same build |
-| Candidates for F1.4 | `exp` | Test ThinLTO and Oryon tuning separately, then together. Check stock modules and probe targets |
-| Candidates for F1.5 | `exp` | Evaluate CAKE, PIE, FQ-PIE and BBRv3 individually. Retest the existing TCP algorithms |
-| Independent experiments | `exp` | Compression libraries and algorithms, memory reclaim, ZRAM and HybridSwap, CPU scheduling and filesystem changes |
+| F1.3.3 | 🟡 `dev` | Compare CUBIC with BBR, then FQ with FQ-CoDel. Check latency under load and network handoffs |
+| F1.3.4 | 🟡 `dev` | Compare the available MQ-Deadline, Kyber, BFQ and `none` options, both idle and with background writes |
+| F1.3.5 | 🟡 `dev` | Test VFS caching, MGLRU working set protection and swap readahead separately. Track app reloads and memory pressure |
+| F1.3.6 | 🟡 `dev` | Investigate unnecessary wakeups and assess focused fixes for CPU idle, timers and workqueues |
+| F1.3.7 | 🟡 `dev` | Evaluate F2FS garbage collection and in-place update settings. Check latency, write volume and data integrity |
+| First experiment | 🔴 `exp` | Add ADIOS as an optional I/O scheduler, retain the stock default and compare schedulers on the same build |
+| Candidates for F1.4 | 🔴 `exp` | Test ThinLTO and Oryon tuning separately, then together. Check stock modules and probe targets |
+| Candidates for F1.5 | 🔴 `exp` | Evaluate CAKE, PIE, FQ-PIE and BBRv3 individually. Retest the existing TCP algorithms |
+| Independent experiments | 🔴 `exp` | Compression libraries and algorithms, memory reclaim, ZRAM and HybridSwap, CPU scheduling and filesystem changes |
 
 The version numbers indicate when to evaluate each change. Test results determine what ships. Check the active settings on the phone first. Where a runtime switch exists, measure the effect before changing the default.
 

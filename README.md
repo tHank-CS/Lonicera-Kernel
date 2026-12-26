@@ -29,12 +29,12 @@ Lonicera 是面向一加 13T（PKX110，骁龙 8 至尊版）的自定义内核�
 
 | | |
 |---|---|
-| 版本 | F1.3.2fix，2026-12-24，测试中。稳定版为 [`main` 分支](https://github.com/tHank-CS/Lonicera-Kernel/tree/main)的 F1.3fix “Solstice” |
+| 版本 | F1.3.2fix，2026-12-24，测试中。稳定版为 🟢 [`main` 分支](https://github.com/tHank-CS/Lonicera-Kernel/tree/main)的 F1.3fix “Solstice” |
 | 内核 | `6.6.118-android15-8-vulpisfoglia-4k` |
 | 设备 | 一加 13T（PKX110），需解锁 BL |
 | 系统 | ColorOS `PKX110_17.0.2.300(CN01)`，17.0.1.201 和 17.0.0.104 仅通过离线核对，见[兼容性](docs/COMPATIBILITY.zh.md) |
 
-保守改动在 `dev` 验证，可能影响兼容性的实验在 `exp` 进行。F1.3.2fix 是两条分支的首个共同对照版本。参见[测试记录](docs/TESTING.zh.md)和[分支与开发路线](docs/BRANCHES.zh.md)。
+保守改动在 🟡 `dev` 验证，可能影响兼容性的实验在 🔴 `exp` 进行。F1.3.2fix 是两条分支的首个共同对照版本。参见[测试记录](docs/TESTING.zh.md)和[分支与开发路线](docs/BRANCHES.zh.md)。
 
 ## 特性
 
