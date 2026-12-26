@@ -12,13 +12,13 @@
 
 ## F1.3fix — 2026-12-24（稳定线）
 
-- 在 F1.3 上修复 SUSFS 因哈希冲突误判 SELinux 类型的问题。此前从 F1.0 到 F1.3.2 的未修复版本在开启“隐藏 SELinux 修改”时受影响。两个分支的修复均来自[同一上游提交](docs/UPSTREAM.zh.md)。
+- 在 F1.3 上修复 SUSFS 因哈希冲突误判 SELinux 类型的问题。此前从 F1.0 到 F1.3.2 的未修复版本在开启“隐藏 SELinux 修改”时受影响。F1.3fix 和 F1.3.2fix 均已移植[同一上游修复](docs/ARCHITECTURE.zh.md#上游来源)。开启该选项后的[实机验证](docs/TESTING.zh.md)只覆盖 F1.3fix。
 
 ## F1.3.2 — 2026-12-24（测试中）
 
 - 默认开启 RCU 延迟批处理：不急的 RCU 回调最多攒 10 秒，再一起处理。启动参数 `rcutree.enable_rcu_lazy=0` 可关闭。
 - 默认开启省电工作队列。启动参数 `workqueue.power_efficient=0` 可关闭。
-- 移植 7 个 Linux 主线修复，避免延迟批处理拖住紧急回调，或推迟网络接口的删除。来源见[上游来源](docs/UPSTREAM.zh.md)。
+- 移植 7 个 Linux 主线修复，避免延迟批处理拖住紧急回调，或推迟网络接口的删除。来源见[上游来源](docs/ARCHITECTURE.zh.md#上游来源)。
 
 ## F1.3.1 和 F1.3.1fix — 2026-12-24（测试中）
 

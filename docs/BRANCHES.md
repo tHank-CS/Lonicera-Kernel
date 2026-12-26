@@ -34,10 +34,10 @@ The version numbers indicate when to evaluate each change. Test results determin
 1. **Set a control.** Record the base commit, the one behaviour being changed, which interfaces may differ, the expected benefit and a fallback version. Parallel trials can use short-lived branches such as `trial/adios` and `trial/thinlto` from the same `dev` commit.
 2. **Measure the effect.** Record the firmware, toolchain, configuration, Build ID and runtime settings. Alternate repeated runs under the same workload at similar temperatures. Report costs, benefits and failures. Mark offline-only results clearly. Keep the existing default if the difference falls within normal variation.
 3. **Move one change at a time to `dev`.** Port only the verified patches and their dependencies. Follow the [build instructions](BUILD.md) to export the patches and manifest again. Check the source trees, module interfaces and stock probe targets, then repeat the relevant tests. Changes that require breaking compatibility stay on `exp`. Never merge the entire `exp` branch into `dev` or `main`.
-4. **Test the final combination.** Merge a candidate from `dev` into `main` only after [compatibility checks](COMPATIBILITY.md) and testing on the phone. Bring fixes made directly on `main` and their regression tests to `dev` and any affected experiments. Record the corresponding commits.
+4. **Test the final combination.** Merge a candidate from `dev` into `main` only after [compatibility checks](TESTING.md#offline-compatibility) and testing on the phone. Bring fixes made directly on `main` and their regression tests to `dev` and any affected experiments. Record the corresponding commits.
 
 ## Versions and releases
 
 Development versions use numbers such as `F1.3.3`. Release candidates can use `F1.4-rc1`. Experimental versions include a sequence number and topic, such as `F1.4-exp1-adios`. Keep the compatible `uname -r` and identify builds by commit, GNU Build ID and file SHA-256. If changing a version string requires a rebuild, test the new files again.
 
-After merging into `main`, check the tested files and distribution terms separately using the [release checklist](RELEASE_CHECKLIST.md). Tag the tested commit on `main` and leave existing tags in place.
+After merging into `main`, check the tested files and distribution terms separately using the [release checklist](../CONTRIBUTING.md#release-checklist). Tag the tested commit on `main` and leave existing tags in place.

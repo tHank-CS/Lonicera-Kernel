@@ -1,59 +1,55 @@
-# Install
+# Installation and compatibility
 
 [中文](INSTALL.zh.md)
 
-There are two ways to install Lonicera. Both need an unlocked bootloader and the stock `boot` image of your system version on a computer. Read [Recovery](RECOVERY.md) first.
+Lonicera is a 4K-page kernel for the OnePlus 13T (PKX110) with an unlocked bootloader. Installing a custom kernel can cause data loss and may affect your warranty. Read [Recovery](RECOVERY.md) first.
 
-> F1.3.2fix is still in testing. For now, only use it with a temporary boot on 17.0.2.300. For everyday use, choose F1.3fix from the `main` branch.
+> **For daily use, choose F1.3fix from `main`.** F1.3.2fix is still in testing. For now, use it only for a temporary boot on ColorOS `PKX110_17.0.2.300(CN01)`.
 
-| | `boot` image | AnyKernel3 ZIP |
-|---|---|---|
-| Made with | `scripts/pack_boot.py` | `scripts/pack_ak3.py` |
-| Systems | One image for each version: 17.0.2.300, or 17.0.1.201 and 17.0.0.104 as experimental | One ZIP for the same three versions |
-| Version check | None, choose the right file yourself | Automatic |
-| Needs | A computer with fastboot | A phone that already has root |
-| Use | Temporary boot with `fastboot boot` | Installation from the running system |
+## Compatibility
 
-Use both, in this order: start the image for your system version with `fastboot boot`, check root, Wi-Fi, Bluetooth and the camera, and then install the ZIP. A temporary boot leaves the installed `boot` unchanged, so a restart returns to the previous kernel. This matters most on the two older versions, which have not been started on a phone yet.
+The table covers F1.3.2fix. See [Testing](TESTING.md) for results by build and checks against stock modules.
 
-## Package
+| Configuration | Status |
+|---|---|
+| PKX110, 17.0.2.300, slot A | Temporary boot, AnyKernel3 installation, readback and a normal restart passed. Cold boot pending |
+| Loaded kernel modules on 17.0.2.300 | All 700 were live, with the same names and Build IDs as on F1.3.2 |
+| Built-in FinaSU 2.1.1 with ksud 2.2.0 | Root working, SELinux enforcing |
+| Stock ES4G and SCX modules with HMBIRD | Game sessions tested on F1.3. Pending on F1.3.2fix |
+| PKX110, 17.0.2.300, slot B | Untested |
+| PKX110, 17.0.1.201 and 17.0.0.104 | Checked offline only. No device boot yet. See [Older systems](#older-systems) |
+| Other ColorOS versions on PKX110 | Refused by the installer until their stock package has been checked |
+| OnePlus 13 or other SM8750 phones, 16K pages, locked bootloader | All unsupported. Other phones have different firmware and modules |
 
-The `boot` image is made for the system that the stock image comes from:
+## Known issues
 
-```bash
-python3 scripts/pack_boot.py boot-17.0.1.201.img Image 17.0.1.201-lonicera-boot.img
-```
+- **Play Integrity** — Failures were reported on both F1.1 and the stock kernel on 17.0.2.300. The cause is unknown. F1.3.2fix has not been checked.
+- **Game logs** — Since F1.2, `oplus_network_sched` logs a `tsd_delay_work_fun` warning once while HMBIRD is active. The cause is unknown.
+- **Idle refresh rate** — The display stayed at 10 Hz instead of 1 Hz in some F1.3 sessions and on one phone with the KernelSU build. The system software chooses the rate. The stock kernel also uses 10 Hz at times. The trigger is unknown.
 
-The ZIP can cover several systems:
+## Temporary boot
 
-```bash
-git clone https://github.com/osm0sis/AnyKernel3
-git -C AnyKernel3 checkout 41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1
-python3 scripts/pack_ak3.py --ak3 AnyKernel3 --busybox busybox \
-    --stock boot-17.0.2.300.img --stock boot-17.0.1.201.img Image lonicera.zip
-```
+1. Back up your data. Save the stock `boot` image for the installed system on your computer. Follow [Recovery](RECOVERY.md) to check its hash and the active slot. Have a USB data cable and fastboot ready.
+2. Prepare a Lonicera `boot` image for that exact system version. See [Build and packaging](BUILD.md). **Temporary boot skips the system version check**, so verify the image yourself.
+3. In the bootloader, use `fastboot boot` followed by the image path. Check root, Wi-Fi, Bluetooth and the camera. This leaves the installed `boot` unchanged. Restart to return to the previous kernel.
 
-- `busybox` is `userspace/ksud/bin/aarch64/busybox` from [KernelSU](https://github.com/tiann/KernelSU) at commit `aa2bf79f14b2ccb416f6e9cf5cc7ff3d76210e15`. The script checks its hash.
-- `--stock` takes unmodified stock images, which are recognised by hash. 17.0.2.300 is required. The ZIP accepts only the systems whose image was given.
+**Stop here when testing F1.3.2fix.** If the temporary boot fails, see [Recovery](RECOVERY.md).
 
-## What the installer does
+## Installing the stable version
 
-1. Checks the model, system version, vendor fingerprint, unlock state and partition size.
-2. On systems other than 17.0.2.300, shows a warning and asks twice. Volume up continues and volume down cancels. No answer within 30 seconds also cancels.
-3. Builds the image and compares its hash with the expected one.
-4. Saves the current `boot` to `Download` and checks the copy.
-5. Writes `boot` of the active slot and reads it back. If that fails, it writes the backup again.
+1. After a successful temporary boot of the stable version, use Kernel Flasher in the running, rooted system. Select an AnyKernel3 (AK3) ZIP that includes your system version. Leave the ZIP intact.
+2. The installer checks the model, system version, vendor fingerprint, unlock state and partition size. On the two older systems it asks twice before writing. Volume up continues and volume down cancels. No answer within 30 seconds also cancels.
+3. The installer builds the image and verifies its hash, then backs up the current `boot` to `Download` and verifies the copy. Only after all checks pass does it write the active slot's `boot` partition and verify the readback.
+4. When the installer reports a matching readback (“写入完成，回读一致”), copy the backup from the displayed path to your computer. Restart and repeat the feature checks above.
 
-The `boot` partition is not touched before all checks and the backup have succeeded. If the installer reports that writing and restoring both failed, do not restart the phone. Write the backup to `boot` first.
+If the write or readback fails, the installer tries to restore the backup. **If the restore also fails, do not restart the phone.** First restore the active slot's `boot` from the backup at the displayed path and verify the result.
 
 ## Older systems
 
-Each ColorOS version has its own certificate for the stock system modules. Without the right one, the kernel rejects modules that Wi-Fi and Bluetooth depend on. The certificates have the same size, so the one inside the kernel is replaced with the matching one. The installer does this on the phone, and `pack_boot.py` does it on the computer. The rest of the kernel is unchanged, and both ways give the same image.
+Support for 17.0.1.201 and 17.0.0.104 is experimental. Each system needs its own `boot` image. One AK3 ZIP can cover several versions. The stock module certificates have the same size but differ between versions. A mismatched certificate causes the kernel to reject modules required for Wi-Fi and Bluetooth.
 
-The stock `boot` images also carry a security patch date. Both ways keep the date of the system they are for, because a newer date could make the data partition unreadable after going back to the stock kernel.
+Both `pack_boot.py` on the computer and the installer on the phone swap in the target system's certificate. The rest of the kernel is unchanged and the resulting images are identical. Both methods preserve the system's security patch date because a newer date could make the data partition unreadable after returning to the stock kernel.
 
-A system version is added only after its stock package has been checked. See [Compatibility](COMPATIBILITY.md).
+## System updates
 
-## Test
-
-`installer/test_zip.sh` runs a ZIP that contains all three systems against files that stand in for the partitions, in WSL or Linux and without a phone. It covers cancelling, timeouts, a held volume key, wrong systems, damaged files and write errors.
+Restore the current system's stock `boot` image before an update. After the update, check the new stock modules' symbols, CRCs and signatures against the kernel before trying a temporary boot with an image for the new system.

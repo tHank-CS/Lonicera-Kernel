@@ -12,13 +12,13 @@ Dates are build dates. This repository starts with F1.3. Earlier versions are li
 
 ## F1.3fix — 2026-12-24 (stable line)
 
-- Fixed incorrect SELinux type matches caused by SUSFS hash collisions in F1.3. Unpatched versions from F1.0 through F1.3.2 were affected when SELinux Hide was enabled. Both fixes use the [same upstream change](docs/UPSTREAM.md).
+- Fixed incorrect SELinux type matches caused by SUSFS hash collisions in F1.3. Unpatched versions from F1.0 through F1.3.2 were affected when SELinux Hide was enabled. F1.3fix and F1.3.2fix both include the [same upstream fix](docs/ARCHITECTURE.md#upstream-sources). Only F1.3fix has been [tested on a phone](docs/TESTING.md) with the option enabled.
 
 ## F1.3.2 — 2026-12-24 (in testing)
 
 - Lazy RCU is on by default. RCU callbacks that are not urgent are collected for up to 10 seconds and handled together. The boot parameter `rcutree.enable_rcu_lazy=0` turns it off.
 - Power-efficient workqueues are on by default. The boot parameter `workqueue.power_efficient=0` turns them off.
-- Seven fixes backported from mainline Linux, so that lazy RCU does not hold up urgent callbacks or the removal of network interfaces. See [Upstream sources](docs/UPSTREAM.md).
+- Seven fixes backported from mainline Linux, so that lazy RCU does not hold up urgent callbacks or the removal of network interfaces. See [Upstream sources](docs/ARCHITECTURE.md#upstream-sources).
 
 ## F1.3.1 and F1.3.1fix — 2026-12-24 (in testing)
 
