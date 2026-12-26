@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Compare a build with the reference hashes of a version.
 
-  compare.py BUILD_DIR [--version F1.3.2] [--reference DIR]
+  compare.py BUILD_DIR [--version F1.3.2fix] [--reference DIR]
 
 BUILD_DIR is the path printed by build.sh. Hashes come from
 baseline/VERSION.json.
@@ -71,7 +71,7 @@ def image_diff(new, old, smap):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('build', type=Path)
-    ap.add_argument('--version', default='F1.3.2')
+    ap.add_argument('--version', default='F1.3.2fix')
     ap.add_argument('--reference', type=Path)
     a = ap.parse_args()
     ref = json.loads((ROOT / f'baseline/{a.version}.json').read_text())

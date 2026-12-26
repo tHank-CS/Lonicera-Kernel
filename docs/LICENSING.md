@@ -21,6 +21,7 @@ Lonicera combines the Linux kernel with several third-party components. Kernel c
 | `common` 0010–0011, 0015 | AutoFDO and power saving settings | GPL-2.0-only |
 | `common` 0012 | AutoFDO profile from `kernel/common` | GPL-2.0, as in the source project |
 | `common` 0013–0014 | Fixes backported from mainline Linux | Same as the files they change |
+| `common` 0016 | SUSFS fix, backported from upstream | GPL-3.0, like patch 0003 |
 | `build/kernel` 0001–0002 | Kleaf changes | Apache-2.0 |
 
 ### FinaSU
@@ -29,9 +30,9 @@ Lonicera combines the Linux kernel with several third-party components. Kernel c
 
 ### SUSFS
 
-Patch 0003 contains SUSFS v2.4.0 by [simonpunk](https://gitlab.com/simonpunk/susfs4ksu), taken unmodified from the commit listed in [Upstream sources](UPSTREAM.md). It adds three files and changes 27 existing kernel files. The upstream repository is published under GPL-3.0, and its kernel files have no license notice of their own.
+Patch 0003 contains SUSFS v2.4.0 by [simonpunk](https://gitlab.com/simonpunk/susfs4ksu), taken unmodified from the commit listed in [Upstream sources](UPSTREAM.md). It adds three files and changes 27 existing kernel files. The upstream repository is published under GPL-3.0, and its kernel files have no license notice of their own. Patch 0016 backports a later fix from the same repository.
 
-This repository distributes SUSFS as source code only. A compiled kernel combines it with Linux, which is GPL-2.0-only and incompatible with GPL-3.0. Kernel binaries that include SUSFS therefore need permission from the SUSFS authors to use the kernel files under GPL-2.0. The question is open upstream in [issue 62](https://gitlab.com/simonpunk/susfs4ksu/-/work_items/62). The alternative is a build without patch 0003 and with FinaSU switched back to its tracepoint hooks, because the Inline hooks depend on SUSFS. This project has not tested that combination.
+This repository distributes SUSFS as source code only. A compiled kernel combines it with Linux, which is GPL-2.0-only and incompatible with GPL-3.0. Kernel binaries that include SUSFS therefore need permission from the SUSFS authors to use the kernel files under GPL-2.0. The question is open upstream in [issue 62](https://gitlab.com/simonpunk/susfs4ksu/-/work_items/62). The alternative is a build without patches 0003 and 0016 and with FinaSU switched back to its tracepoint hooks, because the Inline hooks depend on SUSFS. This project has not tested that combination.
 
 ### HMBIRD sources
 

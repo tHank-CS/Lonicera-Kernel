@@ -23,6 +23,7 @@ Lonicera 由 Linux 内核和多个第三方组件组成。为 Lonicera 编写的
 | `common` 0010–0011、0015 | AutoFDO 和省电功能的设置 | GPL-2.0-only |
 | `common` 0012 | AutoFDO 采样，来自 `kernel/common` | GPL-2.0，与来源工程相同 |
 | `common` 0013–0014 | 从 Linux 主线移植的修复 | 与所改文件相同 |
+| `common` 0016 | 移植自上游的 SUSFS 修复 | GPL-3.0，与补丁 0003 相同 |
 | `build/kernel` 0001–0002 | Kleaf 改动 | Apache-2.0 |
 
 ### FinaSU
@@ -31,9 +32,9 @@ Lonicera 由 Linux 内核和多个第三方组件组成。为 Lonicera 编写的
 
 ### SUSFS
 
-补丁 0003 包含 [simonpunk](https://gitlab.com/simonpunk/susfs4ksu) 的 SUSFS v2.4.0，取自[上游来源](UPSTREAM.zh.md)中列出的提交，未作修改。它新增 3 个文件，改动 27 个现有内核文件。上游仓库以 GPL-3.0 发布，其中的内核文件没有单独的许可声明。
+补丁 0003 包含 [simonpunk](https://gitlab.com/simonpunk/susfs4ksu) 的 SUSFS v2.4.0，取自[上游来源](UPSTREAM.zh.md)中列出的提交，未作修改。它新增 3 个文件，改动 27 个现有内核文件。上游仓库以 GPL-3.0 发布，其中的内核文件没有单独的许可声明。补丁 0016 是同一仓库后来的一项修复。
 
-本仓库只以源码形式分发 SUSFS。编译后的内核会把它与 Linux 结合，而 Linux 采用 GPL-2.0-only，与 GPL-3.0 不兼容。因此，包含 SUSFS 的内核成品需要 SUSFS 作者许可，允许按 GPL-2.0 使用其内核文件。这个问题在上游的 [issue 62](https://gitlab.com/simonpunk/susfs4ksu/-/work_items/62) 中尚无定论。另一种做法是不使用补丁 0003，并把 FinaSU 改回 Tracepoint 挂钩，因为 Inline 挂钩依赖 SUSFS。本项目没有测试过这种组合。
+本仓库只以源码形式分发 SUSFS。编译后的内核会把它与 Linux 结合，而 Linux 采用 GPL-2.0-only，与 GPL-3.0 不兼容。因此，包含 SUSFS 的内核成品需要 SUSFS 作者许可，允许按 GPL-2.0 使用其内核文件。这个问题在上游的 [issue 62](https://gitlab.com/simonpunk/susfs4ksu/-/work_items/62) 中尚无定论。另一种做法是不使用补丁 0003 和 0016，并把 FinaSU 改回 Tracepoint 挂钩，因为 Inline 挂钩依赖 SUSFS。本项目没有测试过这种组合。
 
 ### 风驰源码
 
