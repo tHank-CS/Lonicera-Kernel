@@ -25,7 +25,7 @@ python3 scripts/compare.py BUILD_DIR      # build.sh 输出的路径
 2. `sync.py` 获取固定版本的工程。需要离线工作时，用 `--mirror DIR` 指定已有的 `repo` 检出目录。
 3. `apply.py` 把补丁应用为提交，并核对结果。
 4. `build.sh` 构建内核和模块，日志保存在 `out/lonicera-logs/`。
-5. `compare.py` 将构建结果与 F1.3.2 的参考校验值对比。要核对其他版本，用 `--version` 指定 `baseline/` 中的版本。
+5. `compare.py` 将构建结果与 [F1.3.2fix 的参考校验值](../baseline/F1.3.2fix.json)对比。要核对其他版本，用 `--version` 指定 `baseline/` 中的版本。
 
 ## 制作 boot 镜像
 
@@ -41,7 +41,7 @@ python3 scripts/pack_boot.py stock-boot.img Image new-boot.img
 
 `Image` 的 37,333,504 字节中约有 1,100 字节不同。每次构建都会生成新的模块签名密钥，所以内嵌证书和 Build ID 每次都会变化。
 
-以上是 F1.3 的结果。F1.3.2 已确认源码树能从本仓库还原，还没有做过第二次完整构建。
+F1.3.2fix 的离线核对从固定上游依次应用了 16 个内核补丁和 2 个构建补丁，两棵源码树均与原始构建清单一致。原构建的 8 项校验值和 Build ID 全部匹配。使用原来的 `Image` 重新打包，17.0.2.300 的镜像与实机回读一致。尚未从头重新编译 F1.3.2fix。
 
 ## 开发
 

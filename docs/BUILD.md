@@ -25,7 +25,7 @@ python3 scripts/compare.py BUILD_DIR      # the path printed by build.sh
 2. `sync.py` fetches the pinned projects. To work offline, add `--mirror DIR` with the path of an existing `repo` checkout.
 3. `apply.py` applies the patches as commits and checks the result.
 4. `build.sh` builds the kernel and modules. Logs are saved in `out/lonicera-logs/`.
-5. `compare.py` compares the build with the reference hashes of F1.3.2. For another version in `baseline/`, add `--version`.
+5. `compare.py` compares the build with the [F1.3.2fix reference hashes](../baseline/F1.3.2fix.json). For another version in `baseline/`, add `--version`.
 
 ## Create a boot image
 
@@ -41,7 +41,7 @@ A clean rebuild of F1.3 gives the same source trees, `.config`, `Module.symvers`
 
 `Image` differs in about 1,100 of 37,333,504 bytes. Every build generates a new module signing key, so the embedded certificate and the Build ID change each time.
 
-These are the results for F1.3. For F1.3.2, the source tree has been recreated from this repository, but a second full build has not been made.
+For F1.3.2fix, applying the 16 kernel patches and two build patches to the pinned upstream revisions reproduced both source trees. All eight hashes and the Build ID matched the archived build. Repacking its original `Image` reproduced the 17.0.2.300 boot image read back from the phone. A second full compile of F1.3.2fix is still pending.
 
 ## Development
 

@@ -4,6 +4,16 @@
 
 Dates are build dates. This repository starts with F1.3. Earlier versions are listed for background.
 
+## F1.3.2fix — 2026-12-24 (in testing)
+
+- Backported the SUSFS type table fix from F1.3fix to F1.3.2. Inline hooks, AutoFDO, both power settings and the kernel configuration are unchanged.
+- Temporary boot, AK3 installation and read-back passed on 17.0.2.300. The affected option was off during these checks. Testing with it enabled is still pending. See [Testing](docs/TESTING.md).
+- This is the initial shared baseline for `dev` and `exp`. See [Branches and roadmap](docs/BRANCHES.md).
+
+## F1.3fix — 2026-12-24 (stable line)
+
+- Fixed incorrect SELinux type matches caused by SUSFS hash collisions in F1.3. Unpatched versions from F1.0 through F1.3.2 were affected when SELinux Hide was enabled. Both fixes use the [same upstream change](docs/UPSTREAM.md).
+
 ## F1.3.2 — 2026-12-24 (in testing)
 
 - Lazy RCU is on by default. RCU callbacks that are not urgent are collected for up to 10 seconds and handled together. The boot parameter `rcutree.enable_rcu_lazy=0` turns it off.
@@ -48,6 +58,6 @@ The F1.3 kernel itself is unchanged.
 
 ## F1.1 and earlier — 2026-12-21 to 2026-12-22
 
-- F1.1: SUSFS v2.4.0 added.
-- F1.0: FinaSU v2.1.1 built in.
-- F0.9: Plain GKI kernel that accepts the stock signed modules.
+- F1.1: FinaSU updated to v2.1.1.
+- F1.0: SUSFS v2.4.0 added.
+- F0.9: GKI kernel with FinaSU v2.1.0 built in that accepts the stock signed modules.

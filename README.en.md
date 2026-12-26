@@ -4,7 +4,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-F1.3.2%20Testing-B7791F?style=flat-square" alt="Version: F1.3.2 Testing">
+  <img src="https://img.shields.io/badge/Version-F1.3.2fix%20Testing-B7791F?style=flat-square" alt="Version: F1.3.2fix Testing">
   <img src="https://img.shields.io/badge/Device-OnePlus%2013T-F5010C?style=flat-square&amp;logo=oneplus&amp;logoColor=white" alt="Device: OnePlus 13T">
   <img src="https://img.shields.io/badge/SoC-SM8750-3253DC?style=flat-square" alt="SoC: SM8750">
   <img src="https://img.shields.io/badge/ColorOS-17.0.2.300-00A862?style=flat-square" alt="ColorOS: 17.0.2.300">
@@ -29,10 +29,12 @@ Lonicera is a custom kernel for the OnePlus 13T (PKX110, Snapdragon 8 Elite). It
 
 | | |
 |---|---|
-| Version | F1.3.2, 2026-12-24, in testing. The stable version is F1.3 "Solstice" on the [`main` branch](https://github.com/tHank-CS/Lonicera-Kernel/tree/main) |
+| Version | F1.3.2fix, 2026-12-24, in testing. The stable version is F1.3fix "Solstice" on the [`main` branch](https://github.com/tHank-CS/Lonicera-Kernel/tree/main) |
 | Kernel | `6.6.118-android15-8-vulpisfoglia-4k` |
 | Device | OnePlus 13T (PKX110), unlocked bootloader |
-| System | ColorOS `PKX110_17.0.2.300(CN01)`. Not yet checked with 17.0.1.201 and 17.0.0.104, see [Compatibility](docs/COMPATIBILITY.md) |
+| System | ColorOS `PKX110_17.0.2.300(CN01)`. 17.0.1.201 and 17.0.0.104 have only been checked offline. See [Compatibility](docs/COMPATIBILITY.md) |
+
+Conservative changes go to `dev` and experiments that may affect compatibility go to `exp`. F1.3.2fix is their first shared baseline. See [Testing](docs/TESTING.md) and [Branches and roadmap](docs/BRANCHES.md).
 
 ## Features
 
@@ -48,18 +50,18 @@ Lonicera is a custom kernel for the OnePlus 13T (PKX110, Snapdragon 8 Elite). It
 
 [F1.3-Lite](https://github.com/tHank-CS/Lonicera-Kernel/releases/tag/F1.3-Lite) is a pre-release in a FinaSU and a KernelSU variant, both without SUSFS. It is only for 17.0.2.300 and is no longer updated.
 
-F1.3 and F1.3.2 currently have to be built and packaged yourself, see [Install](docs/INSTALL.md).
+Build and package F1.3fix and F1.3.2fix from source. See [Install](docs/INSTALL.md).
 
 ## Install
 
-F1.3.2 is still in testing. For now, stop after the temporary boot in step 2.
+F1.3.2fix is still in testing. For now, stop after the temporary boot in step 2.
 
 1. Back up your data, save the stock `boot` image of your system version on a computer, and read [Recovery](docs/RECOVERY.md).
 2. Start the image once with `fastboot boot` and check root, Wi-Fi, Bluetooth and the camera. The image has to be the one for your system version, because the phone does not check this.
 3. Install the AnyKernel3 ZIP with Kernel Flasher, without unpacking it.
 4. When the installer reports a matching read-back (“写入完成，回读一致”), copy the `boot` backup from `Download` to a computer, then restart.
 
-The installer checks the model, system version and unlock state, and writes nothing if they do not match. A self-packaged F1.3 can also accept the older systems, and asks there for two confirmations with the volume keys. See [Install](docs/INSTALL.md) for packaging and the differences between versions.
+The installer checks the model, system version and unlock state, and writes nothing if they do not match. Packages can optionally include the two older systems. Installing on either one requires two confirmations with the volume keys. See [Install](docs/INSTALL.md) for packaging and the differences between versions.
 
 Installing a custom kernel can cause data loss and may affect your warranty.
 

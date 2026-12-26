@@ -4,7 +4,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-F1.3.2%20Testing-B7791F?style=flat-square" alt="Version: F1.3.2 Testing">
+  <img src="https://img.shields.io/badge/Version-F1.3.2fix%20Testing-B7791F?style=flat-square" alt="Version: F1.3.2fix Testing">
   <img src="https://img.shields.io/badge/Device-OnePlus%2013T-F5010C?style=flat-square&amp;logo=oneplus&amp;logoColor=white" alt="Device: OnePlus 13T">
   <img src="https://img.shields.io/badge/SoC-SM8750-3253DC?style=flat-square" alt="SoC: SM8750">
   <img src="https://img.shields.io/badge/ColorOS-17.0.2.300-00A862?style=flat-square" alt="ColorOS: 17.0.2.300">
@@ -29,10 +29,12 @@ Lonicera 是面向一加 13T（PKX110，骁龙 8 至尊版）的自定义内核�
 
 | | |
 |---|---|
-| 版本 | F1.3.2，2026-12-24，测试中。稳定版为 [`main` 分支](https://github.com/tHank-CS/Lonicera-Kernel/tree/main)的 F1.3 “Solstice” |
+| 版本 | F1.3.2fix，2026-12-24，测试中。稳定版为 [`main` 分支](https://github.com/tHank-CS/Lonicera-Kernel/tree/main)的 F1.3fix “Solstice” |
 | 内核 | `6.6.118-android15-8-vulpisfoglia-4k` |
 | 设备 | 一加 13T（PKX110），需解锁 BL |
-| 系统 | ColorOS `PKX110_17.0.2.300(CN01)`，17.0.1.201 和 17.0.0.104 尚未核对，见[兼容性](docs/COMPATIBILITY.zh.md) |
+| 系统 | ColorOS `PKX110_17.0.2.300(CN01)`，17.0.1.201 和 17.0.0.104 仅通过离线核对，见[兼容性](docs/COMPATIBILITY.zh.md) |
+
+保守改动在 `dev` 验证，可能影响兼容性的实验在 `exp` 进行。F1.3.2fix 是两条分支的首个共同对照版本。参见[测试记录](docs/TESTING.zh.md)和[分支与开发路线](docs/BRANCHES.zh.md)。
 
 ## 特性
 
@@ -48,18 +50,18 @@ Lonicera 是面向一加 13T（PKX110，骁龙 8 至尊版）的自定义内核�
 
 [F1.3-Lite](https://github.com/tHank-CS/Lonicera-Kernel/releases/tag/F1.3-Lite) 是预发布版，有 FinaSU 和 KernelSU 两种，均不含 SUSFS，只适用于 17.0.2.300。这一系列已停止更新。
 
-F1.3 和 F1.3.2 目前需要自行构建和打包，见[安装说明](docs/INSTALL.zh.md)。
+F1.3fix 和 F1.3.2fix 目前需要自行构建和打包，见[安装说明](docs/INSTALL.zh.md)。
 
 ## 安装
 
-F1.3.2 仍在测试，目前只建议做到第 2 步的临时引导。
+F1.3.2fix 仍在测试，目前只建议做到第 2 步的临时引导。
 
 1. 备份个人数据，把当前系统版本的原厂 `boot` 镜像存到电脑，并阅读[恢复说明](docs/RECOVERY.zh.md)。
 2. 先用 `fastboot boot` 临时引导镜像，检查 Root、Wi-Fi、蓝牙和相机。镜像必须与当前系统版本对应，手机不会替你检查。
 3. 用 Kernel Flasher 刷入 AnyKernel3 安装包，不需要解压。
 4. 看到“写入完成，回读一致”后，把 `Download` 里的 `boot` 备份复制到电脑，再重启。
 
-安装包会检查机型、系统版本和解锁状态，不符合就不写入。自行打包的 F1.3 可以支持旧版本系统，在旧版本上需要用音量键确认两次。打包方法和各版本的区别见[安装说明](docs/INSTALL.zh.md)。
+安装包会检查机型、系统版本和解锁状态，不符合就不写入。打包时可选支持两个旧系统版本，安装时需用音量键确认两次。打包方法和各版本的区别见[安装说明](docs/INSTALL.zh.md)。
 
 刷入自定义内核可能导致数据丢失，也可能影响保修。
 

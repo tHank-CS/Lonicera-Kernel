@@ -4,6 +4,8 @@
 
 ## How the repository works
 
+The [branch guide](BRANCHES.md) covers `main` (stable), `dev` (conservative changes) and `exp` (experiments). The local `lonicera` branches below belong to the generated source workspace.
+
 Building Lonicera takes 33 Git projects: the kernel, the build system, compilers and tools. This repository stores their exact versions and the Lonicera patches, and creates a workspace from them.
 
 ```
@@ -26,6 +28,7 @@ This keeps the repository small, preserves the link to upstream commits, and let
 | 0009 | Module trust | Accepts the signed stock GKI modules of 17.0.2.300. The packaging scripts can exchange the certificate for [older systems](INSTALL.md#older-systems) |
 | 0010–0012 | AutoFDO | Optimizes the build with a profile collected by Google, and keeps five functions that stock modules probe |
 | 0013–0015 | Power saving | Turns on lazy RCU and power-efficient workqueues by default, with the mainline fixes they need |
+| 0016 | SUSFS fix | Compares SELinux type numbers so a hash collision cannot hide an unrelated type |
 
 | Patches (`build/kernel`) | Purpose |
 |---|---|
