@@ -22,6 +22,8 @@ In the game sessions, HMBIRD handled 292 queue timeouts and completed all pendin
 
 ## F1.3fix
 
+The device installation below used the previous installer. The r1 ZIP needs its own device test even when the kernel is unchanged.
+
 F1.3fix was tested on 2026-12-24 on the same phone and system, first with a temporary boot, then installed to `boot_a` with the AnyKernel3 ZIP and restarted three times. It has GNU Build ID `c960229042d1bca3c8f4857df17952f8a1702120`.
 
 - All 700 modules loaded, root worked and SELinux was enforcing.

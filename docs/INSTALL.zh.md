@@ -28,7 +28,8 @@ python3 scripts/pack_boot.py boot-17.0.1.201.img Image 17.0.1.201-lonicera-boot.
 git clone https://github.com/osm0sis/AnyKernel3
 git -C AnyKernel3 checkout 41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1
 python3 scripts/pack_ak3.py --ak3 AnyKernel3 --busybox busybox \
-    --stock boot-17.0.2.300.img --stock boot-17.0.1.201.img Image lonicera.zip
+    --stock local/stock/300.img --stock local/stock/201.img --stock local/stock/104.img \
+    Image lonicera.zip
 ```
 
 - `busybox` 取自 [KernelSU](https://github.com/tiann/KernelSU) 提交 `aa2bf79f14b2ccb416f6e9cf5cc7ff3d76210e15` 中的 `userspace/ksud/bin/aarch64/busybox`，脚本会核对它的哈希。
@@ -39,10 +40,12 @@ python3 scripts/pack_ak3.py --ak3 AnyKernel3 --busybox busybox \
 1. 检查机型、系统版本、vendor 指纹、解锁状态和分区大小。
 2. 系统不是 17.0.2.300 时显示警告，并要求确认两次。音量上键继续，音量下键取消，30 秒内没有选择也会取消。
 3. 生成镜像，并与预期哈希核对。
-4. 把当前 `boot` 备份到 `Download`，并核对备份。
-5. 写入当前槽位的 `boot` 并回读校验。如果失败，就把备份写回去。
+4. 把当前 `boot` 备份到 `Download` 并核验。
+5. 写入后回读校验。重启前把已核验的备份复制到电脑。
 
-所有检查和备份都成功之前，不会改动 `boot` 分区。如果提示写入失败且未能恢复，不要重启手机，先把备份写回 `boot`。
+安装器 r1 只允许写入当前槽位的 `boot`。新备份不会覆盖同名文件。只有长度和 SHA-256 均相符的普通文件才能复用。写入前会重查槽位、容量、原内容和备份。若写入或回读失败，脚本会再次核验目标和备份，通过后才尝试恢复。恢复后还须完整回读。
+
+**如果提示无法确认已恢复，请保持供电，不要重启或重复刷写。** 先独立核对当前槽位、分区内容及可信的同版恢复镜像。不能仅凭备份文件名判断可用。
 
 ## 旧版本系统
 
@@ -52,6 +55,23 @@ python3 scripts/pack_ak3.py --ak3 AnyKernel3 --busybox busybox \
 
 新的系统版本要先核对过原厂固件包才会加入，见[兼容性](COMPATIBILITY.zh.md)。
 
-## 测试
+## 模拟安装测试
 
-`installer/test_zip.sh` 可以在 WSL 或 Linux 中测试包含全部三个系统的安装包，用普通文件代替分区，不需要手机。测试内容包括取消、超时、长按音量键、系统不符、文件损坏和写入出错。
+在仓库根目录运行。只检查安装器逻辑时，用 Python 3 和 Bash 即可。Windows 使用 Git for Windows，并将命令中的 `python3` 改为 `python`。下面的命令用 1 MiB 普通文件测试 A/B 两槽，不需要手机、原厂镜像或 root。
+
+```bash
+python3 installer/test_safety.py
+```
+
+完整 ZIP 测试需要允许普通用户创建用户、挂载、PID 和网络命名空间的 Linux 或 WSL2。准备本分支打出的三系统 ZIP、`local/stock/{104,201,300}.img` 三个同版原厂镜像，以及 [FinaSU v2.1.1 的 x86-64 BusyBox](https://github.com/LyraVoid/FinaSU/blob/19ab34b16668c09dc62a544b1d6f500712c61807/userspace/ksud/bin/x86_64/busybox)，保存为 `local/busybox-x64`。测试程序会核对哈希，拒绝旧安装脚本和非预期输入。
+
+```bash
+bash installer/test_zip.sh --list
+bash installer/test_zip.sh lonicera.zip local/busybox-x64 local/stock 'again-201' 4 b
+bash installer/test_zip.sh lonicera.zip local/busybox-x64 local/stock '.*'
+bash installer/test_zip.sh lonicera.zip local/busybox-x64 local/stock --release
+```
+
+筛选按 Bash 扩展正则匹配整个用例名。空表达式、语法错误或没有匹配项都会失败。可指定等待秒数（1–30，默认 4）和槽位（`a`、`b` 或默认的 `both`）。重装用例可以单独运行。
+
+发布检查只认 `--release` 全程退出 0。先执行 100 项普通文件测试，再执行 24 项 ZIP 场景各两槽，另在两槽分别按 30 秒实测确认超时。检查两组统计均无失败或跳过，并记录 ZIP 摘要。测试副本用主机 BusyBox 替换 ARM 程序，在独立的内存文件系统里运行 AK3 入口。模拟分区只用普通文件。通过表示安装器行为符合预期，内核版本、手机按键、真实写保护和断电恢复仍须单独核验。

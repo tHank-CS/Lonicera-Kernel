@@ -16,7 +16,7 @@
 - [ ] 临时引导：Build ID、模块、Root、SELinux 和内核日志
 - [ ] 写入后：回读、两次重启和一次冷启动
 - [ ] 发布的文件就是在手机上测试过的文件
-- [ ] `installer/test_zip.sh` 全部通过，并在手机上实际安装过一次安装包
+- [ ] `installer/test_zip.sh` 的 `--release` 两组均通过且无跳过，已用同一 ZIP 完成实机安装
 
 ## 发布
 

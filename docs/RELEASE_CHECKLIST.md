@@ -16,7 +16,7 @@
 - [ ] Temporary boot: Build ID, modules, root, SELinux and kernel log
 - [ ] Installed: read-back, two restarts and a cold boot
 - [ ] The release files are the ones tested on the phone
-- [ ] `installer/test_zip.sh` passes, and the ZIP is installed once on a phone
+- [ ] Both suites in `installer/test_zip.sh` with `--release` pass without skips, and the same ZIP has been installed on a phone
 
 ## Release
 

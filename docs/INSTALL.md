@@ -28,7 +28,8 @@ The ZIP can cover several systems:
 git clone https://github.com/osm0sis/AnyKernel3
 git -C AnyKernel3 checkout 41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1
 python3 scripts/pack_ak3.py --ak3 AnyKernel3 --busybox busybox \
-    --stock boot-17.0.2.300.img --stock boot-17.0.1.201.img Image lonicera.zip
+    --stock local/stock/300.img --stock local/stock/201.img --stock local/stock/104.img \
+    Image lonicera.zip
 ```
 
 - `busybox` is `userspace/ksud/bin/aarch64/busybox` from [KernelSU](https://github.com/tiann/KernelSU) at commit `aa2bf79f14b2ccb416f6e9cf5cc7ff3d76210e15`. The script checks its hash.
@@ -39,10 +40,12 @@ python3 scripts/pack_ak3.py --ak3 AnyKernel3 --busybox busybox \
 1. Checks the model, system version, vendor fingerprint, unlock state and partition size.
 2. On systems other than 17.0.2.300, shows a warning and asks twice. Volume up continues and volume down cancels. No answer within 30 seconds also cancels.
 3. Builds the image and compares its hash with the expected one.
-4. Saves the current `boot` to `Download` and checks the copy.
-5. Writes `boot` of the active slot and reads it back. If that fails, it writes the backup again.
+4. Backs up the current `boot` to `Download` and verifies the copy.
+5. Writes the image and verifies the readback. Copy the verified backup to your computer before restarting.
 
-The `boot` partition is not touched before all checks and the backup have succeeded. If the installer reports that writing and restoring both failed, do not restart the phone. Write the backup to `boot` first.
+Installer r1 only writes the active slot's `boot`. It never overwrites an existing backup and only reuses a regular file with the correct length and SHA-256. It rechecks the slot, size, original contents and backup before writing. If writing or readback fails, it revalidates the target and backup before attempting recovery and verifies the full readback afterwards.
+
+**If the installer cannot confirm recovery, keep the phone powered and do not reboot or retry.** Independently check the active slot, partition contents and a trusted recovery image for the same firmware. A backup filename alone cannot establish that the file is usable.
 
 ## Older systems
 
@@ -52,6 +55,23 @@ The stock `boot` images also carry a security patch date. Both ways keep the dat
 
 A system version is added only after its stock package has been checked. See [Compatibility](COMPATIBILITY.md).
 
-## Test
+## Simulated installation tests
 
-`installer/test_zip.sh` runs a ZIP that contains all three systems against files that stand in for the partitions, in WSL or Linux and without a phone. It covers cancelling, timeouts, a held volume key, wrong systems, damaged files and write errors.
+Run from the repository root. The safety suite needs Python 3 and Bash. On Windows use Git for Windows and replace `python3` with `python`. It uses 1 MiB files for both slots and needs no phone, stock images or root access.
+
+```bash
+python3 installer/test_safety.py
+```
+
+For the full ZIP suite use Linux or WSL2 with unprivileged user, mount, PID and network namespaces. Supply a ZIP built from this branch for all three systems, stock boot images at `local/stock/{104,201,300}.img`, and [the x86-64 BusyBox from FinaSU v2.1.1](https://github.com/LyraVoid/FinaSU/blob/19ab34b16668c09dc62a544b1d6f500712c61807/userspace/ksud/bin/x86_64/busybox) as `local/busybox-x64`. The runner checks digests and rejects stale installers and unexpected inputs.
+
+```bash
+bash installer/test_zip.sh --list
+bash installer/test_zip.sh lonicera.zip local/busybox-x64 local/stock 'again-201' 4 b
+bash installer/test_zip.sh lonicera.zip local/busybox-x64 local/stock '.*'
+bash installer/test_zip.sh lonicera.zip local/busybox-x64 local/stock --release
+```
+
+The Bash extended regular expression matches the entire case name. Empty, invalid and unmatched filters fail. The optional wait is 1–30 seconds (default 4). Select `a`, `b` or the default `both`. Repeat-install cases can run on their own.
+
+For a release, require a zero exit from `--release`. It runs 100 file-based safety checks, all 24 ZIP scenarios on both slots and one full 30-second confirmation timeout per slot. Check both summaries for failures or skips and record the ZIP digest. The runner substitutes the host BusyBox for the ARM binary and runs the AK3 entry point in a private memory filesystem with regular files as partitions. Verify kernel identity separately. Actual write protection, power loss and hardware keys still need device tests.
