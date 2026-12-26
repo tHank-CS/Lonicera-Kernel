@@ -57,14 +57,24 @@ Pass unmodified stock images with `--stock`. The script recognises each version 
 
 ## Simulated installation tests
 
-Use Linux or WSL2 with support for `unshare -Urmpf`. Prepare the three-system ZIP above and a static x86-64 BusyBox (`local/busybox-x64`) that can run inside the isolated test environment. The script substitutes this host binary in a test copy and uses ordinary files as partitions. No phone is needed.
+Run from the repository root. The safety suite needs Python 3 and Bash. On Windows use Git for Windows and replace `python3` with `python`. It uses 1 MiB files for both slots and needs no phone, stock images or root access.
 
 ```bash
-bash installer/test_zip.sh lonicera.zip local/busybox-x64 local/stock '.*'
-bash installer/test_zip.sh lonicera.zip local/busybox-x64 local/stock timeout-first 30
+python3 installer/test_safety.py
 ```
 
-The first command runs all 19 cases, including installation, cancellation, timeouts, held keys, mismatched systems, damaged files and write errors. It shortens the wait to four seconds by default. The second retests the first confirmation timeout with the full 30-second wait.
+For the full ZIP suite use Linux or WSL2 with unprivileged user, mount, PID and network namespaces. Supply a ZIP built from this branch for all three systems, stock boot images at `local/stock/{104,201,300}.img`, and [the x86-64 BusyBox from FinaSU v2.1.1](https://github.com/LyraVoid/FinaSU/blob/19ab34b16668c09dc62a544b1d6f500712c61807/userspace/ksud/bin/x86_64/busybox) as `local/busybox-x64`. The runner checks digests and rejects stale installers and unexpected inputs.
+
+```bash
+bash installer/test_zip.sh --list
+bash installer/test_zip.sh lonicera.zip local/busybox-x64 local/stock 'again-201' 4 b
+bash installer/test_zip.sh lonicera.zip local/busybox-x64 local/stock '.*'
+bash installer/test_zip.sh lonicera.zip local/busybox-x64 local/stock --release
+```
+
+The Bash extended regular expression matches the entire case name. Empty, invalid and unmatched filters fail. The optional wait is 1–30 seconds (default 4). Select `a`, `b` or the default `both`. Repeat-install cases can run on their own.
+
+For a release, require a zero exit from `--release`. It runs 100 file-based safety checks, all 24 ZIP scenarios on both slots and one full 30-second confirmation timeout per slot. Check both summaries for failures or skips and record the ZIP digest. The runner substitutes the host BusyBox for the ARM binary and runs the AK3 entry point in a private memory filesystem with regular files as partitions. Verify kernel identity separately. Actual write protection, power loss and hardware keys still need device tests.
 
 ## Reproducibility
 

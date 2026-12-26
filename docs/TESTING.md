@@ -4,6 +4,8 @@
 
 ## F1.3.2fix
 
+The device installation below used the previous installer. The r1 ZIP needs its own device test even when the kernel is unchanged.
+
 Tested on 2026-12-24 on a OnePlus 13T with `PKX110_17.0.2.300(CN01)`, slot A. The [reference build](../baseline/F1.3.2fix.json) has GNU Build ID `431e022484c328cc24002784ac1e4beed0ec9f56`. The checks covered about 90 seconds after a temporary boot and a readback about 114 seconds after restarting with the installed kernel.
 
 | Area | Result |

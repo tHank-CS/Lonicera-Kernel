@@ -47,7 +47,7 @@ Remove serial numbers and personal data from logs. Keep keys and stock firmware 
 - [ ] The installed image has been read back and verified, followed by two restarts and a cold boot
 - [ ] Android and recovery have been tested separately, including checks on Android for suspend and resume, HMBIRD activation and exit, and affected features
 - [ ] The release files are the ones tested on the phone
-- [ ] `installer/test_zip.sh` passes, and the ZIP is installed once on a phone
+- [ ] Both suites in `installer/test_zip.sh` with `--release` pass without skips, and the same ZIP has been installed on a phone
 
 ### Release
 

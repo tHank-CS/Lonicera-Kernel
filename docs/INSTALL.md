@@ -42,7 +42,9 @@ The table covers F1.3.2fix. See [Testing](TESTING.md) for results by build and c
 3. The installer builds the image and verifies its hash, then backs up the current `boot` to `Download` and verifies the copy. Only after all checks pass does it write the active slot's `boot` partition and verify the readback.
 4. When the installer reports a matching readback (“写入完成，回读一致”), copy the backup from the displayed path to your computer. Restart and repeat the feature checks above.
 
-If the write or readback fails, the installer tries to restore the backup. **If the restore also fails, do not restart the phone.** First restore the active slot's `boot` from the backup at the displayed path and verify the result.
+Installer r1 only writes the active slot's `boot`. It never overwrites an existing backup and only reuses a regular file with the correct length and SHA-256. It rechecks the slot, size, original contents and backup before writing. If writing or readback fails, it revalidates the target and backup before attempting recovery and verifies the full readback afterwards.
+
+**If the installer cannot confirm recovery, keep the phone powered and do not reboot or retry.** Independently check the active slot, partition contents and a trusted recovery image for the same firmware. A backup filename alone cannot establish that the file is usable.
 
 ## Older systems
 

@@ -57,14 +57,24 @@ python3 scripts/pack_ak3.py --ak3 local/AnyKernel3 --busybox local/busybox \
 
 ## 模拟安装测试
 
-在支持 `unshare -Urmpf` 的 Linux 或 WSL2 中，准备上面的三系统安装包和可在隔离环境中运行的静态 x86-64 BusyBox（`local/busybox-x64`）。脚本使用普通文件模拟分区，测试副本使用这个主机版 BusyBox，无需连接手机。
+在仓库根目录运行。只检查安装器逻辑时，用 Python 3 和 Bash 即可。Windows 使用 Git for Windows，并将命令中的 `python3` 改为 `python`。下面的命令用 1 MiB 普通文件测试 A/B 两槽，不需要手机、原厂镜像或 root。
 
 ```bash
-bash installer/test_zip.sh lonicera.zip local/busybox-x64 local/stock '.*'
-bash installer/test_zip.sh lonicera.zip local/busybox-x64 local/stock timeout-first 30
+python3 installer/test_safety.py
 ```
 
-第一条运行全部 19 个用例，涵盖安装、取消、超时、按键长按、系统不符、文件损坏和写入出错，默认将等待时间缩短到 4 秒。第二条按实际的 30 秒复测首次确认超时。
+完整 ZIP 测试需要允许普通用户创建用户、挂载、PID 和网络命名空间的 Linux 或 WSL2。准备本分支打出的三系统 ZIP、`local/stock/{104,201,300}.img` 三个同版原厂镜像，以及 [FinaSU v2.1.1 的 x86-64 BusyBox](https://github.com/LyraVoid/FinaSU/blob/19ab34b16668c09dc62a544b1d6f500712c61807/userspace/ksud/bin/x86_64/busybox)，保存为 `local/busybox-x64`。测试程序会核对哈希，拒绝旧安装脚本和非预期输入。
+
+```bash
+bash installer/test_zip.sh --list
+bash installer/test_zip.sh lonicera.zip local/busybox-x64 local/stock 'again-201' 4 b
+bash installer/test_zip.sh lonicera.zip local/busybox-x64 local/stock '.*'
+bash installer/test_zip.sh lonicera.zip local/busybox-x64 local/stock --release
+```
+
+筛选按 Bash 扩展正则匹配整个用例名。空表达式、语法错误或没有匹配项都会失败。可指定等待秒数（1–30，默认 4）和槽位（`a`、`b` 或默认的 `both`）。重装用例可以单独运行。
+
+发布检查只认 `--release` 全程退出 0。先执行 100 项普通文件测试，再执行 24 项 ZIP 场景各两槽，另在两槽分别按 30 秒实测确认超时。检查两组统计均无失败或跳过，并记录 ZIP 摘要。测试副本用主机 BusyBox 替换 ARM 程序，在独立的内存文件系统里运行 AK3 入口。模拟分区只用普通文件。通过表示安装器行为符合预期，内核版本、手机按键、真实写保护和断电恢复仍须单独核验。
 
 ## 可复现性
 
