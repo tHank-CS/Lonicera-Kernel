@@ -6,89 +6,51 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Version-F1.3fix%20Solstice-B7791F?style=flat-square" alt="Version: F1.3fix Solstice">
   <img src="https://img.shields.io/badge/Device-OnePlus%2013T-F5010C?style=flat-square&amp;logo=oneplus&amp;logoColor=white" alt="Device: OnePlus 13T">
-  <img src="https://img.shields.io/badge/SoC-SM8750-3253DC?style=flat-square" alt="SoC: SM8750">
   <img src="https://img.shields.io/badge/ColorOS-17.0.2.300-00A862?style=flat-square" alt="ColorOS: 17.0.2.300">
-  <br>
   <img src="https://img.shields.io/badge/Linux-6.6.118-333333?style=flat-square&amp;logo=linux&amp;logoColor=white" alt="Linux: 6.6.118">
-  <img src="https://img.shields.io/badge/Android%20GKI-android15--6.6-2E8B57?style=flat-square&amp;logo=android&amp;logoColor=white" alt="Android GKI: android15-6.6">
-  <img src="https://img.shields.io/badge/Clang-r510928-262D3A?style=flat-square&amp;logo=llvm&amp;logoColor=white" alt="Clang: r510928">
-  <img src="https://img.shields.io/badge/Kleaf-Bazel-43A047?style=flat-square&amp;logo=bazel&amp;logoColor=white" alt="Kleaf: Bazel">
-  <img src="https://img.shields.io/badge/C-GNU11-5C6BC0?style=flat-square&amp;logo=c&amp;logoColor=white" alt="C: GNU11">
-  <img src="https://img.shields.io/badge/Python-3-3776AB?style=flat-square&amp;logo=python&amp;logoColor=white" alt="Python: 3">
-  <br>
-  <img src="https://img.shields.io/badge/FinaSU-v2.1.1-7E57C2?style=flat-square" alt="FinaSU: v2.1.1">
-  <img src="https://img.shields.io/badge/SUSFS-v2.4.0-546E7A?style=flat-square" alt="SUSFS: v2.4.0">
-  <img src="https://img.shields.io/badge/HMBIRD-ES4G%20%2B%20SCX-EF6C00?style=flat-square" alt="HMBIRD: ES4G + SCX">
   <img src="https://img.shields.io/badge/License-GPL--2.0--only-A42E2B?style=flat-square&amp;logo=gnu&amp;logoColor=white" alt="License: GPL-2.0-only">
 </p>
 
 <p align="center"><a href="README.md">中文</a></p>
 
+Lonicera is a custom kernel for the **OnePlus 13T (PKX110, Snapdragon 8 Elite)**. It builds on Google's `android15-6.6` kernel and keeps the stock ColorOS drivers and OnePlus HMBIRD game scheduler.
 
-Lonicera is a custom kernel for the OnePlus 13T (PKX110, Snapdragon 8 Elite). It is based on Google's Android Common Kernel, android15-6.6, and adds built-in root, SUSFS and OnePlus's HMBIRD game scheduler while keeping the stock ColorOS modules working.
-
-| | |
-|---|---|
-| Version | F1.3fix "Solstice", 2026-12-24 |
-| Kernel | `6.6.118-android15-8-vulpisfoglia-4k` |
-| Device | OnePlus 13T (PKX110), unlocked bootloader |
-| System | ColorOS `PKX110_17.0.2.300(CN01)`. Experimental on 17.0.1.201 and 17.0.0.104, see [Compatibility](docs/COMPATIBILITY.md) |
+**[Installation and compatibility](docs/INSTALL.md) · [Recovery if the phone won't boot](docs/RECOVERY.md) · [Changelog](CHANGELOG.md)**
 
 ## Features
 
-- **FinaSU v2.1.1** built into the kernel for root access.
-- **SUSFS v2.4.0** for hiding root-related files and mounts.
-- **HMBIRD game scheduling**, switched on by ColorOS when a supported game starts, together with the stock ES4G and SCX modules.
-- **Stock module support.** Only the kernel is replaced. Wi-Fi, camera, modem and other drivers are the original ones.
-- **Reproducible sources.** All 33 upstream projects are pinned by commit, and every change is a separate patch.
+- Built-in FinaSU v2.1.1 and SUSFS v2.4.0, with the original Wi-Fi, camera and modem modules.
+- ColorOS activates HMBIRD for supported games alongside the stock ES4G and SCX modules.
+- F1.3fix corrects false matches for ordinary SELinux types when SELinux Hide is enabled. All other kernel features carry over from F1.3.
 
-## Download
+## Versions and branches
 
-[F1.3-Lite](https://github.com/tHank-CS/Lonicera-Kernel/releases/tag/F1.3-Lite) is a pre-release in a FinaSU and a KernelSU variant, both without SUSFS. It is only for 17.0.2.300 and is no longer updated.
+| Branch | Purpose | Version |
+|---|---|---|
+| 🟢 `main` | Stable builds for daily use | F1.3fix “Solstice” |
+| 🟡 [`dev`](https://github.com/tHank-CS/Lonicera-Kernel/tree/dev) | Conservative changes that preserve stock compatibility | F1.3.2fix, in testing |
+| 🔴 [`exp`](https://github.com/tHank-CS/Lonicera-Kernel/tree/exp) | Experiments that may fail to boot | Starts from F1.3.2fix |
 
-F1.3fix currently has to be built and packaged yourself, see [Install](docs/INSTALL.md).
+[F1.3fix](baseline/F1.3fix.json) was built on 2026-12-24 with kernel release `6.6.118-android15-8-vulpisfoglia-4k`. See [Testing](docs/TESTING.md) for stable branch results.
 
-## Install
+## Downloads and use
 
-1. Back up your data, save the stock `boot` image of your system version on a computer, and read [Recovery](docs/RECOVERY.md).
-2. Start the image once with `fastboot boot` and check root, Wi-Fi, Bluetooth and the camera. The image has to be the one for your system version, because the phone does not check this.
-3. Install the AnyKernel3 ZIP with Kernel Flasher, without unpacking it.
-4. When the installer reports a matching read-back (“写入完成，回读一致”), copy the `boot` backup from `Download` to a computer, then restart.
+F1.3fix requires an unlocked bootloader and was tested on slot A with `PKX110_17.0.2.300(CN01)`. Support for 17.0.1.201 and 17.0.0.104 is experimental and has only been checked offline.
 
-The installer checks the model, system version and unlock state, and writes nothing if they do not match. A self-packaged F1.3fix can also accept the older systems, and asks there for two confirmations with the volume keys. See [Install](docs/INSTALL.md) for packaging and the differences between versions.
+Before installing, back up your data, save the matching stock `boot` image on a computer and read the [recovery guide](docs/RECOVERY.md). Check the phone with a [temporary boot](docs/INSTALL.md#temporary-boot) first. The device tests used the previous installer. The r1 ZIP still needs its own device test.
 
-Installing a custom kernel can cause data loss and may affect your warranty.
-
-## Build
-
-You need Linux or WSL2, about 20 GB of free space, and the stock `boot` image of your system.
-
-```bash
-python3 scripts/extract_cert.py /path/to/stock-boot.img
-python3 scripts/sync.py ~/lonicera
-python3 scripts/apply.py ~/lonicera
-bash scripts/build.sh ~/lonicera
-```
-
-The build takes about 8 minutes on a 16-thread PC. See [Build](docs/BUILD.md) for details.
-
-## Repository
-
-| Path | Contents |
-|---|---|
-| `manifest/` | Upstream projects and build targets |
-| `patches/` | Kernel and build system patches |
-| `scripts/` | Fetch, patch, build, compare and package |
-| `installer/` | AnyKernel3 install script and its test |
-| `baseline/` | Reference hashes for each version |
-| `docs/` | Documentation |
-| `assets/` | Project banner |
+[Build and package](docs/BUILD.md) F1.3fix from source. [F1.3-Lite](https://github.com/tHank-CS/Lonicera-Kernel/releases/tag/F1.3-Lite) is a discontinued pre-release for 17.0.2.300 only. It comes in FinaSU and KernelSU variants, both without SUSFS.
 
 ## Documentation
 
-[Architecture](docs/ARCHITECTURE.md) · [Build](docs/BUILD.md) · [Install](docs/INSTALL.md) · [Compatibility](docs/COMPATIBILITY.md) · [Testing](docs/TESTING.md) · [Recovery](docs/RECOVERY.md) · [Upstream sources](docs/UPSTREAM.md) · [Known issues](docs/KNOWN_ISSUES.md) · [Licensing](docs/LICENSING.md) · [Release checklist](docs/RELEASE_CHECKLIST.md) · [Changelog](CHANGELOG.md)
+| Using Lonicera | Development | Project |
+|---|---|---|
+| [Installation and compatibility](docs/INSTALL.md) | [Build and packaging](docs/BUILD.md) | [Changelog](CHANGELOG.md) |
+| [Recovery](docs/RECOVERY.md) | [Architecture and upstream sources](docs/ARCHITECTURE.md) | [Security](SECURITY.md) |
+| [Testing](docs/TESTING.md) | [Branches and roadmap](docs/BRANCHES.md) | [Licensing](docs/LICENSING.md) |
+| [Known issues](docs/INSTALL.md#known-issues) | [Contributing and maintenance](CONTRIBUTING.md) | [Release checklist](CONTRIBUTING.md#release-checklist) |
 
-## About the project
+## Credits and licensing
 
 Lonicera is a personal research project, developed and tested on the author's own OnePlus 13T. Updates come as time allows, and support is limited to that device.
 

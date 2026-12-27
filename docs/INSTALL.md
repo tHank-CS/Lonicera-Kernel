@@ -1,77 +1,58 @@
-# Install
+# Installation and compatibility
 
 [中文](INSTALL.zh.md)
 
-There are two ways to install Lonicera. Both need an unlocked bootloader and the stock `boot` image of your system version on a computer. Read [Recovery](RECOVERY.md) first.
+Lonicera is a 4K-page kernel for the OnePlus 13T (PKX110) running ColorOS `PKX110_17.0.2.300(CN01)`. It requires an unlocked bootloader. Installing a custom kernel can cause data loss and may affect your warranty. Read [Recovery](RECOVERY.md) first.
 
-| | `boot` image | AnyKernel3 ZIP |
-|---|---|---|
-| Made with | `scripts/pack_boot.py` | `scripts/pack_ak3.py` |
-| Systems | One image for each version: 17.0.2.300, or 17.0.1.201 and 17.0.0.104 as experimental | One ZIP for the same three versions |
-| Version check | None, choose the right file yourself | Automatic |
-| Needs | A computer with fastboot | A phone that already has root |
-| Use | Temporary boot with `fastboot boot` | Installation from the running system |
+> **F1.3fix is the stable version on `main`. [Build and package it](BUILD.md) yourself.** The installation on 24 December 2026 used the previous installer. Revision r1 passed 100 file-based tests and 50 isolated ZIP tests with F1.3fix. The revised ZIP has yet to be installed on a phone.
 
-Use both, in this order: start the image for your system version with `fastboot boot`, check root, Wi-Fi, Bluetooth and the camera, and then install the ZIP. A temporary boot leaves the installed `boot` unchanged, so a restart returns to the previous kernel. This matters most on the two older versions, which have not been started on a phone yet.
+## Compatibility
 
-## Package
+The table covers F1.3fix and identifies tests performed only on F1.3. See [Testing](TESTING.md) for device results and checks against stock modules.
 
-The `boot` image is made for the system that the stock image comes from:
+| Configuration | Status |
+|---|---|
+| PKX110, 17.0.2.300, slot A | Temporary boot, installation with the previous AnyKernel3 installer, readback and three normal restarts passed. Cold boot tested only on F1.3 |
+| Kernel modules on 17.0.2.300 | All 700 modules loaded on the temporary boot and the first restart after installation. See [Testing](TESTING.md#f13fix) for the change after charging with the phone off |
+| Built-in FinaSU 2.1.1 | F1.3 was tested with the matching manager. On F1.3fix with manager and ksud 2.2.0, root worked and SELinux was enforcing. The manager’s “Path Hide” feature is unavailable on this kernel |
+| Stock ES4G and SCX modules with HMBIRD | Game sessions tested on F1.3. No repeat test on F1.3fix |
+| PKX110, 17.0.2.300, slot B | Untested |
+| PKX110, 17.0.1.201 and 17.0.0.104 | Checked offline only. No device boot yet. See [Older systems](#older-systems) |
+| Other ColorOS versions on PKX110 | Refused by the installer until their stock package has been checked |
+| OnePlus 13 or other SM8750 phones, 16K pages, locked bootloader | All unsupported. Other phones have different firmware and modules |
 
-```bash
-python3 scripts/pack_boot.py boot-17.0.1.201.img Image 17.0.1.201-lonicera-boot.img
-```
+## Known issues
 
-The ZIP can cover several systems:
+- **Play Integrity** — Failures were reported on both F1.1 and the stock kernel on 17.0.2.300. The cause is unknown. F1.3fix has not been checked.
+- **Game logs** — A `tsd_delay_work_fun` warning from `oplus_network_sched` has appeared during HMBIRD sessions since F1.2. The cause is unknown.
+- **Idle refresh rate** — The display stayed at 10 Hz instead of 1 Hz in some F1.3 sessions and on one phone with the KernelSU build. The system software chooses the rate. The stock kernel also uses 10 Hz at times. The trigger is unknown.
 
-```bash
-git clone https://github.com/osm0sis/AnyKernel3
-git -C AnyKernel3 checkout 41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1
-python3 scripts/pack_ak3.py --ak3 AnyKernel3 --busybox busybox \
-    --stock local/stock/300.img --stock local/stock/201.img --stock local/stock/104.img \
-    Image lonicera.zip
-```
+## Temporary boot
 
-- `busybox` is `userspace/ksud/bin/aarch64/busybox` from [KernelSU](https://github.com/tiann/KernelSU) at commit `aa2bf79f14b2ccb416f6e9cf5cc7ff3d76210e15`. The script checks its hash.
-- `--stock` takes unmodified stock images, which are recognised by hash. 17.0.2.300 is required. The ZIP accepts only the systems whose image was given.
+1. Back up your data. Save the stock `boot` image for the installed system on your computer. Follow [Recovery](RECOVERY.md) to check its hash and the active slot. Have a USB data cable and fastboot ready.
+2. Prepare a Lonicera `boot` image for that exact system version. See [Build and packaging](BUILD.md). **Temporary boot skips the system version check**, so verify the image yourself.
+3. In the bootloader, use `fastboot boot` followed by the image path. Check root, Wi-Fi, Bluetooth and the camera. This leaves the installed `boot` unchanged. Restart to return to the previous kernel.
 
-## What the installer does
+If the temporary boot fails, stop the installation and follow [Recovery](RECOVERY.md).
 
-1. Checks the model, system version, vendor fingerprint, unlock state and partition size.
-2. On systems other than 17.0.2.300, shows a warning and asks twice. Volume up continues and volume down cancels. No answer within 30 seconds also cancels.
-3. Builds the image and compares its hash with the expected one.
-4. Backs up the current `boot` to `Download` and verifies the copy.
-5. Writes the image and verifies the readback. Copy the verified backup to your computer before restarting.
+## Installing the stable version
 
-Installer r1 only writes the active slot's `boot`. It never overwrites an existing backup and only reuses a regular file with the correct length and SHA-256. It rechecks the slot, size, original contents and backup before writing. If writing or readback fails, it revalidates the target and backup before attempting recovery and verifies the full readback afterwards.
+1. After a successful temporary boot, use Kernel Flasher in the running, rooted system. Select an AnyKernel3 (AK3) ZIP that includes your system version and uses the same `Image` as the temporary boot image. Leave the ZIP intact.
+2. Installer r1 checks the model, system version, vendor fingerprint, unlock state, active slot and partition size. If the current `boot` already matches the target image, it reports “无需写入” (no write needed) and exits without creating a new backup.
+3. On the two older systems, the installer asks twice before writing. Press volume up separately at each prompt to continue. Volume down or no answer within 30 seconds cancels the installation.
+4. The installer builds the image and verifies its hash, then backs up the current `boot` to `Download` and verifies the copy. Once the checks pass, it writes only the active slot’s `boot` partition and verifies the readback.
+5. When the installer reports a matching readback (“写入完成，回读一致”), copy the backup from the displayed path to your computer. Restart and repeat the feature checks above.
+
+Installer r1 never overwrites an existing backup and only reuses a regular file with the correct length and SHA-256. It rechecks the slot, size, target image, original contents and backup before writing. If writing or readback fails, it revalidates the target partition and backup before attempting recovery. A successful full readback after recovery confirms that the previous `boot` was restored. The installation still failed.
 
 **If the installer cannot confirm recovery, keep the phone powered and do not reboot or retry.** Independently check the active slot, partition contents and a trusted recovery image for the same firmware. A backup filename alone cannot establish that the file is usable.
 
 ## Older systems
 
-Each ColorOS version has its own certificate for the stock system modules. Without the right one, the kernel rejects modules that Wi-Fi and Bluetooth depend on. The certificates have the same size, so the one inside the kernel is replaced with the matching one. The installer does this on the phone, and `pack_boot.py` does it on the computer. The rest of the kernel is unchanged, and both ways give the same image.
+Support for 17.0.1.201 and 17.0.0.104 is experimental. Each system needs its own `boot` image. One AK3 ZIP can cover several versions. The stock module certificates have the same size but differ between versions. A mismatched certificate causes the kernel to reject modules required for Wi-Fi and Bluetooth.
 
-The stock `boot` images also carry a security patch date. Both ways keep the date of the system they are for, because a newer date could make the data partition unreadable after going back to the stock kernel.
+Both `pack_boot.py` on the computer and the installer on the phone swap in the target system's certificate. The rest of the kernel is unchanged and the resulting images are identical. Both methods preserve the system's security patch date because a newer date could make the data partition unreadable after returning to the stock kernel.
 
-A system version is added only after its stock package has been checked. See [Compatibility](COMPATIBILITY.md).
+## System updates
 
-## Simulated installation tests
-
-Run from the repository root. The safety suite needs Python 3 and Bash. On Windows use Git for Windows and replace `python3` with `python`. It uses 1 MiB files for both slots and needs no phone, stock images or root access.
-
-```bash
-python3 installer/test_safety.py
-```
-
-For the full ZIP suite use Linux or WSL2 with unprivileged user, mount, PID and network namespaces. Supply a ZIP built from this branch for all three systems, stock boot images at `local/stock/{104,201,300}.img`, and [the x86-64 BusyBox from FinaSU v2.1.1](https://github.com/LyraVoid/FinaSU/blob/19ab34b16668c09dc62a544b1d6f500712c61807/userspace/ksud/bin/x86_64/busybox) as `local/busybox-x64`. The runner checks digests and rejects stale installers and unexpected inputs.
-
-```bash
-bash installer/test_zip.sh --list
-bash installer/test_zip.sh lonicera.zip local/busybox-x64 local/stock 'again-201' 4 b
-bash installer/test_zip.sh lonicera.zip local/busybox-x64 local/stock '.*'
-bash installer/test_zip.sh lonicera.zip local/busybox-x64 local/stock --release
-```
-
-The Bash extended regular expression matches the entire case name. Empty, invalid and unmatched filters fail. The optional wait is 1–30 seconds (default 4). Select `a`, `b` or the default `both`. Repeat-install cases can run on their own.
-
-For a release, require a zero exit from `--release`. It runs 100 file-based safety checks, all 24 ZIP scenarios on both slots and one full 30-second confirmation timeout per slot. Check both summaries for failures or skips and record the ZIP digest. The runner substitutes the host BusyBox for the ARM binary and runs the AK3 entry point in a private memory filesystem with regular files as partitions. Verify kernel identity separately. Actual write protection, power loss and hardware keys still need device tests.
+Restore the current system's stock `boot` image before an update. After the update, check the new stock modules' symbols, CRCs and signatures against the kernel before trying a temporary boot with an image for the new system.
