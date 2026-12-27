@@ -18,7 +18,7 @@ Choose by scope. Evaluate existing TCP congestion control algorithms on `dev`. B
 | Stage | Branch | Findings and evaluation goals |
 |---|---|---|
 | F1.3.3 · Network research | 🟡 `dev` | Closed on 2026-12-27 without a separate release. Short trials on F1.3.2fix did not establish a repeatable benefit from BBR. Keep CUBIC as the default and retain the vendor queues. Defer the standalone network module |
-| F1.3.4 | 🟡 `dev` | Compare the available MQ-Deadline, Kyber, BFQ and `none` options, both idle and with background writes |
+| F1.3.4 · Storage I/O research | 🟡 `dev` | Closed on 2026-12-27 without a separate release. No pair of MQ-Deadline random read trials on F1.3.2fix met the repeatability criteria. Keep the current scheduler and readahead settings. Retain the findings and test tools for ADIOS experiments |
 | F1.3.5 | 🟡 `dev` | Test VFS caching, MGLRU working set protection and swap readahead separately. Track app reloads and memory pressure |
 | F1.3.6 | 🟡 `dev` | Investigate unnecessary wakeups and assess focused fixes for CPU idle, timers and workqueues |
 | F1.3.7 | 🟡 `dev` | Evaluate F2FS garbage collection and in-place update settings. Check latency, write volume and data integrity |
@@ -30,6 +30,8 @@ Choose by scope. Evaluate existing TCP congestion control algorithms on `dev`. B
 Roadmap numbers track evaluations. A study can close without a kernel change. Keep its original number and leave later stages in place. Release tags and release records identify the versions that passed acceptance and shipped.
 
 F1.3.3 did not compare FQ with FQ-CoDel. Network handoffs remain on the [F1.3.2fix pre-merge checklist](https://github.com/tHank-CS/Lonicera-Kernel/blob/32705598881fc136e8e278e920811f6bd82b28ed/docs/TESTING.md#before-merging-into-main).
+
+F1.3.4 did not switch to Kyber, BFQ or `none`, or compare schedulers under concurrent background writes. Future ADIOS experiments should retest the default policy and the candidates on the same experimental build.
 
 ## Testing and merging
 
