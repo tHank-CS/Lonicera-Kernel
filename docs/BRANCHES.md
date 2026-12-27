@@ -13,11 +13,11 @@ On 2026-12-26, `main` stayed on [F1.3fix](../baseline/F1.3fix.json). Commit `af1
 
 ## Choosing a branch
 
-Choose by scope. Switching the default between the existing CUBIC and BBR algorithms belongs on `dev`. BBRv3 changes shared TCP send and receive paths, so it starts on `exp`. An individual Linux fix can go to `dev` with its upstream commit, applicable versions and dependencies. Test full LTS updates and subsystem backports separately on `exp`.
+Choose by scope. Evaluate existing TCP congestion control algorithms on `dev`. BBRv3 changes shared TCP send and receive paths, so it starts on `exp`. An individual Linux fix can go to `dev` with its upstream commit, applicable versions and dependencies. Test full LTS updates and subsystem backports separately on `exp`.
 
-| Proposed stage | Branch | What to compare |
+| Stage | Branch | Findings and evaluation goals |
 |---|---|---|
-| F1.3.3 | 🟡 `dev` | Compare CUBIC with BBR, then FQ with FQ-CoDel. Check latency under load and network handoffs |
+| F1.3.3 · Network research | 🟡 `dev` | Closed on 2026-12-27 without a separate release. Short trials on F1.3.2fix did not establish a repeatable benefit from BBR. Keep CUBIC as the default and retain the vendor queues. Defer the standalone network module |
 | F1.3.4 | 🟡 `dev` | Compare the available MQ-Deadline, Kyber, BFQ and `none` options, both idle and with background writes |
 | F1.3.5 | 🟡 `dev` | Test VFS caching, MGLRU working set protection and swap readahead separately. Track app reloads and memory pressure |
 | F1.3.6 | 🟡 `dev` | Investigate unnecessary wakeups and assess focused fixes for CPU idle, timers and workqueues |
@@ -27,9 +27,13 @@ Choose by scope. Switching the default between the existing CUBIC and BBR algori
 | Candidates for F1.5 | 🔴 `exp` | Evaluate CAKE, PIE, FQ-PIE and BBRv3 individually. Retest the existing TCP algorithms |
 | Independent experiments | 🔴 `exp` | Compression libraries and algorithms, memory reclaim, ZRAM and HybridSwap, CPU scheduling and filesystem changes |
 
-The version numbers indicate when to evaluate each change. Test results determine what ships. Check the active settings on the phone first. Where a runtime switch exists, measure the effect before changing the default.
+Roadmap numbers track evaluations. A study can close without a kernel change. Keep its original number and leave later stages in place. Release tags and release records identify the versions that passed acceptance and shipped.
+
+F1.3.3 did not compare FQ with FQ-CoDel. Network handoffs remain on the [F1.3.2fix pre-merge checklist](https://github.com/tHank-CS/Lonicera-Kernel/blob/32705598881fc136e8e278e920811f6bd82b28ed/docs/TESTING.md#before-merging-into-main).
 
 ## Testing and merging
+
+Check the active settings on the phone first. Where a runtime switch exists, measure the effect before changing the default.
 
 1. **Set a control.** Record the base commit, the one behaviour being changed, which interfaces may differ, the expected benefit and a fallback version. Parallel trials can use short-lived branches such as `trial/adios` and `trial/thinlto` from the same `dev` commit.
 2. **Measure the effect.** Record the firmware, toolchain, configuration, Build ID and runtime settings. Alternate repeated runs under the same workload at similar temperatures. Report costs, benefits and failures. Mark offline-only results clearly. Keep the existing default if the difference falls within normal variation.
@@ -38,6 +42,6 @@ The version numbers indicate when to evaluate each change. Test results determin
 
 ## Versions and releases
 
-Development versions use numbers such as `F1.3.3`. Release candidates can use `F1.4-rc1`. Experimental versions include a sequence number and topic, such as `F1.4-exp1-adios`. Keep the compatible `uname -r` and identify builds by commit, GNU Build ID and file SHA-256. If changing a version string requires a rebuild, test the new files again.
+Development versions use numbers such as `F1.3.2`. Release candidates can use `F1.4-rc1`. Experimental versions include a sequence number and topic, such as `F1.4-exp1-adios`. Keep the compatible `uname -r` and identify builds by commit, GNU Build ID and file SHA-256. If changing a version string requires a rebuild, test the new files again.
 
 After merging into `main`, check the tested files and distribution terms separately using the [release checklist](../CONTRIBUTING.md#release-checklist). Tag the tested commit on `main` and leave existing tags in place.
