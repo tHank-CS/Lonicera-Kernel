@@ -13,7 +13,7 @@
 
 <p align="center"><a href="README.en.md">English</a></p>
 
-Lonicera 是为**一加 13T（PKX110，骁龙 8 至尊版）**开发的自定义内核。基于 Google 的 `android15-6.6`，保留 ColorOS 原厂驱动和一加风驰游戏调度。
+Lonicera 是为**一加 13T**（PKX110，骁龙 8 至尊版）开发的自定义内核。基于 Google 的 `android15-6.6`，保留 ColorOS 原厂驱动和一加风驰游戏调度。
 
 **[安装与兼容性](docs/INSTALL.zh.md) · [无法开机时如何恢复](docs/RECOVERY.zh.md) · [更新日志](CHANGELOG.zh.md)**
 
