@@ -1,0 +1,14 @@
+{
+ "version": "F1.3.2fix",
+ "inputs_sha256": "8569de4ecebda970ce034bd716d01782f4fa4f1c3e009fd2a10465f152a578a3",
+ "baseline_sha256": "ff5fbd2cefa7ed1aeb57034a64a775b5caad5512153887a996465b0c440f864e",
+ "system_map_sha256": "9d07d1c380a6cd9944940246513d89ab9e272be4c40df6737696a30c372ae847",
+ "vmlinux_sha256": "e12134f59514f369c75ec00114ddb9de607220942e94407afa4b689a1f22aa2a",
+ "build_id_offset": 25153128,
+ "normalized_image_sha256": "b7f5d4352e3d3f1cde3de039b2057becde628257c57d60c87aa0d4f529096ad5",
+ "installer_sha256": "609093340aceffedfacd756ec80ee2b43d165dc0230acd508d63e4864c9b48ba",
+ "legacy_boot_sha256": {
+  "104": "dd4b3bdbd90ebda1413aeb141eb792f08b00ecab63a60a847484fc2baa36085b",
+  "201": "94fea6bef202d9c7ae5686bce10f355de71b0a355c46cb622060ed5eeb2f3823"
+ }
+}

@@ -22,38 +22,68 @@ bash scripts/build.sh ~/lonicera
 1. `extract_cert.py` 将原厂 GKI 模块的公开证书提取到 `local/`，供内核验证这些模块。
 2. `sync.py` 获取固定版本的工程。离线时用 `--mirror DIR` 指定已有的 `repo` 检出目录。
 3. `apply.py` 把补丁应用为提交，并核对源码树。
-4. `build.sh` 构建内核和模块，可通过第二个参数指定并行编译任务数。日志位于工作区的 `out/lonicera-logs/`。
+4. `build.sh` 的第二个参数是可选的正整数并行度。调用工具链之前和构建完成后，它会核对 33 个 Git 工程、4 个链接、目标、版本定义和 .300 公开证书。工作树和暂存区应干净，包含忽略文件在内，只允许 `apply.py` 放入的证书。修改源码后先提交到构建工作区并重新导出补丁。
 
-构建成功后，在同一终端核对和打包。`BUILD_DIR` 应与 `build.sh` 输出的最后一行一致。
+每轮日志在工作区的 `out/lonicera-logs/` 下单独保存。`inputs.json` 记录构建前的输入，`bazel-exit-code` 是编译结果，`exit-code` 是整个脚本的结果。后置核对通过才会生成 `build.json`，其中含输入、10 项文件摘要、主 Build ID 和偏移。请保存这份记录和对应的构建文件。
+
+## 开发重编和正式成品
+
+构建成功后，`BUILD_DIR` 应与脚本最后一行一致。比较器也接受把 10 个文件放在同一目录的归档。
 
 ```bash
 BUILD_DIR=$(readlink -f ~/lonicera/bazel-bin/common/kernel_aarch64)
 python3 scripts/compare.py "$BUILD_DIR"
 ```
 
-默认对比 [F1.3.2fix 的参考校验值](../baseline/F1.3.2fix.json)。其他版本用 `--version` 指定 `baseline/` 中的版本。脚本允许 `Image` 不同，请同时查看 Build ID 和各项差异。
+**开发比较**默认从补丁里的 `KSU_VERSION_FULL` 取版本。当前为 [F1.3.2fix](../baseline/F1.3.2fix.json)。脚本用 `System.map` 和 `vmlinux` 的 `.notes` 定位主 Build ID。只在比较 `Image` 时忽略该 ID 和自动生成的模块签名证书。原厂证书、其余内核字节、符号表、配置和接口文件仍须匹配。重编的 `vmlinux` 完整摘要允许变化。返回 0 只说明上述检查通过。
+
+用 `--reference DIR` 指向含原始 `Image`、`vmlinux` 和 `System.map` 的目录，可按符号列出差异。历史版本可用 `--version F1.3` 等选项比较，旧基线没有归一化摘要，比较不同的 `Image` 时需同时指定原件目录。
+
+**正式成品**使用已核准的原始构建目录。当前的[成品清单](../manifest/release.json)把上游清单、补丁清单、构建目标和有序补丁与基线文件的 SHA-256 绑定。以下示例假设已把原件放在 `local/reference/F1.3.2fix/`。严格模式仅接受当前源码版本，要求 10 项 SHA-256、主 Build ID、版本和证书全部匹配。失败会说明原因并返回非零，停止打包。
+
+```bash
+RELEASE_DIR=local/reference/F1.3.2fix
+python3 scripts/compare.py --strict "$RELEASE_DIR"
+```
+
+两个打包器默认独立复核实际读取的 `Image`、版本、主 Build ID 和唯一的 .300 原厂证书。它们检查目标固件的 boot 摘要，拒绝覆盖已有输出并回读核对。仅有 `Image` 时也能重打已登记的成品，完整构建的严格验收仍需上面的命令。
+
+**本地试包**使用 `build.sh` 打印的本次 `build.json` 路径。给打包命令加 `--development "$RECORD"`，改用 `"$BUILD_DIR/Image"`，输出名须以 `.dev.img` 或 `.dev.zip` 结尾。脚本检查记录与当前输入和内核相符，ZIP 标题带 `DEV`。新版本尚未登记基线时也能试包。构建记录是本地证据，不提供签名认证。
+
+```bash
+# RECORD 为本次构建打印的 build.json 路径
+python3 scripts/pack_boot.py --development "$RECORD" local/stock/300.img "$BUILD_DIR/Image" lonicera.dev.img
+```
 
 ## 制作 boot 镜像
 
 ```bash
-python3 scripts/pack_boot.py local/stock/300.img "$BUILD_DIR/Image" lonicera-300.img
+python3 scripts/pack_boot.py local/stock/300.img "$RELEASE_DIR/Image" lonicera-300.img
 ```
 
 脚本把内核放入原厂镜像副本。成品只适用于原厂镜像对应的系统版本。制作[旧系统](INSTALL.zh.md#旧版本系统)的镜像时，换用相应的原厂镜像和输出文件名。
 
 ## 制作 AnyKernel3 安装包
 
-准备 [KernelSU](https://github.com/tiann/KernelSU) 提交 `aa2bf79f14b2ccb416f6e9cf5cc7ff3d76210e15` 中的 `userspace/ksud/bin/aarch64/busybox`，将其存为 `local/busybox`。脚本会核对它的哈希和 AnyKernel3 的提交号。
+准备 [KernelSU](https://github.com/tiann/KernelSU) 提交 `aa2bf79f14b2ccb416f6e9cf5cc7ff3d76210e15` 中的 `userspace/ksud/bin/aarch64/busybox`，将其存为 `local/busybox`。脚本核对 BusyBox、AnyKernel3 提交、工作树、暂存区和四个入包文件的摘要。正式包还会核对 r1 模板。安装器和 NOTICE 的标题由内核、FinaSU 和 SUSFS 的版本定义生成。
 
 ```bash
 git clone https://github.com/osm0sis/AnyKernel3 local/AnyKernel3
 git -C local/AnyKernel3 checkout 41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1
 python3 scripts/pack_ak3.py --ak3 local/AnyKernel3 --busybox local/busybox \
     --stock local/stock/300.img --stock local/stock/201.img --stock local/stock/104.img \
-    "$BUILD_DIR/Image" lonicera.zip
+    "$RELEASE_DIR/Image" lonicera.zip
 ```
 
 `--stock` 传入未修改的原厂镜像，脚本按哈希识别版本。必须提供 17.0.2.300，可按需省略两个旧版本。安装包只接受实际提供的版本。使用前请读[安装与兼容性](INSTALL.zh.md)。
+
+## 身份回归
+
+准备两套真实构建，第二套应是同一内核系列的其他版本。测试只改临时副本，覆盖跨版、错证书、模拟换签、错误标识、符号表和失败无输出。
+
+```bash
+python3 scripts/test_identity.py "$RELEASE_DIR" local/reference/F1.3.2 local/stock/300.img
+```
 
 ## 模拟安装测试
 
@@ -74,7 +104,7 @@ bash installer/test_zip.sh lonicera.zip local/busybox-x64 local/stock --release
 
 筛选按 Bash 扩展正则匹配整个用例名。空表达式、语法错误或没有匹配项都会失败。可指定等待秒数（1–30，默认 4）和槽位（`a`、`b` 或默认的 `both`）。重装用例可以单独运行。
 
-发布检查只认 `--release` 全程退出 0。先执行 100 项普通文件测试，再执行 24 项 ZIP 场景各两槽，另在两槽分别按 30 秒实测确认超时。检查两组统计均无失败或跳过，并记录 ZIP 摘要。测试副本用主机 BusyBox 替换 ARM 程序，在独立的内存文件系统里运行 AK3 入口。模拟分区只用普通文件。通过表示安装器行为符合预期，内核版本、手机按键、真实写保护和断电恢复仍须单独核验。
+安装器验收要求 `--release` 全程退出 0。先执行 100 项普通文件测试，再执行 24 项 ZIP 场景各两槽，另在两槽分别按 30 秒实测确认超时。检查两组统计均无失败或跳过，并记录 ZIP 摘要。测试副本用主机 BusyBox 替换 ARM 程序，在独立的内存文件系统里运行 AK3 入口。模拟分区只用普通文件。通过表示安装器行为符合预期，内核版本、手机按键、真实写保护和断电恢复仍须单独核验。
 
 ## 可复现性
 
@@ -82,6 +112,6 @@ bash installer/test_zip.sh lonicera.zip local/busybox-x64 local/stock --release
 
 `Image` 的 37,333,504 字节中约有 1,100 字节不同。每次构建都会生成新的模块签名密钥，所以内嵌证书和 Build ID 每次都会变化。
 
-F1.3.2fix 的离线核对从固定上游依次应用了 16 个内核补丁和 2 个构建补丁，两棵源码树均与原始构建清单一致。原构建的 8 项校验值和 Build ID 全部匹配。使用原来的 `Image` 重新打包，17.0.2.300 的镜像与实机回读一致。尚未从头重新编译 F1.3.2fix。
+F1.3.2fix 从固定上游依次应用了 16 个内核补丁和 2 个构建补丁，两棵源码树均与原始构建清单一致。2026-12-26 的独立重编记录显示，`Image` 有 1,117 字节不同，全部位于主 Build ID 和新签名证书。用原始 `Image` 重新打包，17.0.2.300 的 boot 与当时的实机回读一致。
 
 修改源码后如何导出补丁和更新清单，见[贡献与维护](../CONTRIBUTING.zh.md)。

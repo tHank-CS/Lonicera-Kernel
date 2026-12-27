@@ -8,7 +8,7 @@ Lonicera 是面向一加 13T 的个人项目，在业余时间维护。改动通
 
 1. 按[分支与开发路线](docs/BRANCHES.zh.md)选择目标分支。常规修复和保守调优从 `dev` 开始，新算法及可能影响兼容性的实验从 `exp` 开始。`main` 保留实机验收通过的版本。
 2. 按[构建指南](docs/BUILD.zh.md)用 `scripts/sync.py` 和 `scripts/apply.py` 建立工作区，在其中修改源码并提交。
-3. 运行 `python3 scripts/export.py WORKSPACE` 重新生成补丁和 `manifest/patched.json`，提交前核对差异。
+3. 运行 `python3 scripts/export.py WORKSPACE` 重新生成补丁和 `manifest/patched.json`，提交前核对差异。新版本同步更新内核的 `KSU_VERSION_FULL`。导出不会自动批准新成品，试包使用[开发构建记录](docs/BUILD.zh.md#开发重编和正式成品)。
 4. 向所选分支提交 Pull Request。将实验成果移入 `dev` 时，只提交已验证的单项改动和必要依赖。
 
 每个提交只做一件事，并写明代码来源和许可证。格式可参考现有补丁。
@@ -38,7 +38,9 @@ Lonicera 是面向一加 13T 的个人项目，在业余时间维护。改动通
 - [ ] 构建成功，日志、`.config` 和哈希已归档
 - [ ] 普通启动和 Recovery 的符号、CRC 和签名与目标固件的原厂模块相符
 - [ ] 已核对 KCFI、BTF、调度回调和原厂探针目标，差异均有说明
-- [ ] 已添加 `baseline/<version>.json`
+- [ ] 从同一份已验收构建的 `build.json` 更新 `baseline/<version>.json` 的八项摘要、主 Build ID 和内核版本，核对 .300 boot 的大小与摘要
+- [ ] 核对 `manifest/release.json` 中的版本、`source.inputs_sha256`、基线文件摘要、`System.map`、`vmlinux`、主 ID 偏移、归一化内核摘要、安装器模板和旧固件 boot 摘要。保留旧版基线，禁止用未知输入自动更新参考值
+- [ ] `compare.py --strict` 和 `test_identity.py` 均通过。使用同一份原件默认打包，核对标题、目标固件、输出摘要和回读结果
 
 ### 手机
 

@@ -8,7 +8,7 @@ Lonicera is a personal project for the OnePlus 13T, maintained in spare time. Ch
 
 1. Choose a target using [Branches and roadmap](docs/BRANCHES.md). Start fixes and conservative tuning from `dev`. Start new algorithms and experiments that may affect compatibility from `exp`. The `main` branch holds versions tested on the phone.
 2. Follow the [build guide](docs/BUILD.md) to set up a workspace with `scripts/sync.py` and `scripts/apply.py`. Edit and commit the source in that workspace.
-3. Run `python3 scripts/export.py WORKSPACE` to regenerate the patches and `manifest/patched.json`. Review the changes before submitting them.
+3. Run `python3 scripts/export.py WORKSPACE` to regenerate the patches and `manifest/patched.json`. Review the changes before submitting them. Update the kernel's `KSU_VERSION_FULL` for a new version. Export never approves new artifacts. Use the [development build record](docs/BUILD.md#development-rebuilds-and-release-identity) for test packages.
 4. Open a pull request against the chosen branch. When moving an experiment to `dev`, submit only the individual change you verified and its dependencies.
 
 Keep one topic per commit, and state where the code comes from and its license. The existing patches show the format.
@@ -38,7 +38,9 @@ Remove serial numbers and personal data from logs. Keep keys and stock firmware 
 - [ ] The build succeeds, and its log, `.config` and hashes are archived
 - [ ] Symbols, CRCs and signatures match the target firmware's stock modules for both normal boot and recovery
 - [ ] KCFI, BTF, scheduler callbacks and stock probe targets have been checked and differences documented
-- [ ] `baseline/<version>.json` is added
+- [ ] The eight digests, kernel Build ID and kernel release in `baseline/<version>.json` come from the same accepted `build.json`. The .300 boot size and digest have been checked
+- [ ] The version, `source.inputs_sha256`, baseline file digest, `System.map`, `vmlinux`, kernel ID offset, normalized image digest, installer template and older firmware boot digests have been checked against `manifest/release.json`. Preserve older baselines and never auto-enroll unknown inputs
+- [ ] Both `compare.py --strict` and `test_identity.py` pass. The default packers use the same originals, with titles, target firmware, output digests and readback checked
 
 ### Phone
 

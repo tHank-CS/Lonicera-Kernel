@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Put a kernel Image into a copy of the stock boot image.
 
-  pack_boot.py STOCK_BOOT_IMG IMAGE OUTPUT
+  pack_boot.py [--development BUILD_JSON] STOCK_BOOT_IMG IMAGE OUTPUT
 
 Accepts the stock boot image of PKX110 17.0.2.300, 17.0.1.201 and 17.0.0.104, which
 is recognised by hash. The result is only for that system version. For the two older
@@ -12,8 +12,10 @@ The stock header, command line and AVB metadata are kept, but the metadata no lo
 matches the contents, so the result only boots on an unlocked bootloader. This script
 never talks to a device.
 """
-import hashlib, struct, sys
+import argparse, struct
 from pathlib import Path
+
+from identity import need, package_identity, run, sha, write_checked
 
 NATIVE = '300'
 # short name: version, vendor build, stock boot SHA-256, module certificate SHA-256
@@ -31,13 +33,6 @@ SEG, META = 37007360, 37023744       # signature blocks after the stock kernel, 
 END = SIZE - 64                      # AVB footer
 CERT_AT, CERT_SIZE = 0x2109b00, 1357  # module certificate inside each stock kernel
 
-sha = lambda data: hashlib.sha256(data).hexdigest()
-
-
-def need(ok, what):
-    if not ok:
-        raise SystemExit('refused: ' + what)
-
 
 def identify(stock, source='input'):
     """Short name of the system this stock boot image belongs to."""
@@ -53,16 +48,19 @@ def stock_cert(stock, name):
     return cert
 
 
-def find_cert(kernel):
-    """Offset of the 17.0.2.300 module certificate in a Lonicera Image."""
+def find_cert(kernel, expected=NATIVE):
+    """Require exactly one known OEM module certificate, for the expected system."""
     head, found = b'\x30\x82' + (CERT_SIZE - 4).to_bytes(2, 'big'), []
+    known = {row[3] for row in SYSTEMS.values()}
     at = kernel.find(head)
     while at >= 0:
-        if sha(kernel[at:at + CERT_SIZE]) == SYSTEMS[NATIVE][3]:
-            found.append(at)
+        digest = sha(kernel[at:at + CERT_SIZE])
+        if digest in known:
+            found.append((at, digest))
         at = kernel.find(head, at + 1)
-    need(len(found) == 1, 'the Image does not contain the 17.0.2.300 module certificate exactly once')
-    return found[0]
+    need(len(found) == 1 and found[0][1] == SYSTEMS[expected][3],
+         f'Image: expected exactly one OEM module certificate for {SYSTEMS[expected][0]}')
+    return found[0][0]
 
 
 def pack(stock, kernel):
@@ -71,12 +69,15 @@ def pack(stock, kernel):
     need(struct.unpack_from('<8s9I', stock) == (b'ANDROID!', STOCK_KERNEL, 0, 0, 1584, 0, 0, 0, 0, 4), 'boot header')
     need(struct.unpack_from('>4sIIQQQ', stock, END) == (b'AVBf', 1, 0, META, META, 2368), 'AVB footer')
     need(kernel[56:60] == b'ARM\x64' and struct.unpack_from('<Q', kernel, 24)[0] & 7 == 2, 'not an arm64 4K Image')
+    at = find_cert(kernel)
+    cert = stock_cert(stock, name)
     if name != NATIVE:
-        at = find_cert(kernel)
-        kernel = kernel[:at] + stock_cert(stock, name) + kernel[at + CERT_SIZE:]
+        kernel = kernel[:at] + cert + kernel[at + CERT_SIZE:]
+        need(find_cert(kernel, name) == at, 'target module certificate offset changed')
     kernel_end = PAGE + (len(kernel) + PAGE - 1) // PAGE * PAGE
     shift = kernel_end - SEG
-    need(shift >= 0 and not any(stock[END - shift:END]), 'kernel size leaves no room for the metadata')
+    need(shift >= 0 and META + shift + 2368 <= END and not any(stock[END - shift:END]),
+         'kernel size leaves no room for the metadata')
     out = bytearray(SIZE)
     out[:PAGE] = stock[:PAGE]
     out[PAGE:PAGE + len(kernel)] = kernel
@@ -87,18 +88,39 @@ def pack(stock, kernel):
     return bytes(out)
 
 
+def package_args(ap, suffix):
+    ap.add_argument('--development', type=Path, metavar='BUILD_JSON',
+                    help='use a local build record instead of the release baseline')
+    ap.add_argument('image', type=Path)
+    ap.add_argument('output', type=Path)
+    args = ap.parse_args()
+    if args.development:
+        need(args.output.name.endswith('.dev.' + suffix), 'development output must end in .dev.' + suffix)
+    return args
+
+
+def check_boot(data, name, ref, release):
+    if release is not None:
+        expected = ref['boot_image']['sha256'] if name == NATIVE else release['legacy_boot_sha256'][name]
+        need(len(data) == ref['boot_image']['bytes'] and sha(data) == expected,
+             f'boot image for {SYSTEMS[name][0]} differs from the release digest or size')
+
+
 def main():
-    if len(sys.argv) != 4 or sys.argv[1] in ('-h', '--help'):
-        raise SystemExit(__doc__)
-    source, image, output = map(Path, sys.argv[1:4])
-    stock = source.read_bytes()
-    name = identify(stock, source)
-    data = pack(stock, image.read_bytes())
-    with output.open('xb') as f:   # never overwrite
-        f.write(data)
-    need(output.read_bytes() == data, 'read-back mismatch')
-    print(sha(data), output, 'only for', SYSTEMS[name][0])
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('stock', type=Path)
+    args = package_args(ap, 'img')
+    kernel = args.image.read_bytes()
+    find_cert(kernel)
+    title, ref, release = package_identity(kernel, args.development)
+    stock = args.stock.read_bytes()
+    name = identify(stock, args.stock)
+    data = pack(stock, kernel)
+    check_boot(data, name, ref, release)
+    write_checked(args.output, data)
+    print(title, ref['gnu_build_id'])
+    print(sha(data), args.output, 'only for', SYSTEMS[name][0])
 
 
 if __name__ == '__main__':
-    main()
+    run(main)
