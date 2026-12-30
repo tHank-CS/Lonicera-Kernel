@@ -6,7 +6,7 @@ Lonicera 是面向一加 13T 的个人项目，在业余时间维护。改动通
 
 ## 提交改动
 
-1. 按[分支与开发路线](docs/BRANCHES.zh.md)选择目标分支。常规修复和保守调优从 `dev` 开始，新算法及可能影响兼容性的实验从 `exp` 开始。`main` 保留实机验收通过的版本。
+1. 按[分支与合入](docs/BRANCHES.zh.md)选择目标分支。常规修复和保守调优从 `dev` 开始，新算法及可能影响兼容性的实验从 `exp` 开始。`main` 保留实机验收通过的版本。
 2. 按[构建指南](docs/BUILD.zh.md)用 `scripts/sync.py` 和 `scripts/apply.py` 建立工作区，在其中修改源码并提交。
 3. 运行 `python3 scripts/export.py WORKSPACE` 重新生成补丁和 `manifest/patched.json`，提交前核对差异。新版本同步更新内核的 `KSU_VERSION_FULL`。导出不会自动批准新成品，试包使用[开发构建记录](docs/BUILD.zh.md#开发重编和正式成品)。
 4. 向所选分支提交 Pull Request。将实验成果移入 `dev` 时，只提交已验证的单项改动和必要依赖。
@@ -32,7 +32,7 @@ Lonicera 是面向一加 13T 的个人项目，在业余时间维护。改动通
 
 ### 源码与构建
 
-- [ ] 按[分支与开发路线](docs/BRANCHES.zh.md)核对候选版本，来自 `exp` 的改动已逐项在 `dev` 复测
+- [ ] 按[开发路线](docs/ROADMAP.zh.md)核对候选版本，来自 `exp` 的改动已逐项在 `dev` 复测
 - [ ] 补丁为最新，工作区没有未提交的改动
 - [ ] `sync.py` 和 `apply.py` 在空目录中运行成功
 - [ ] 构建成功，日志、`.config` 和哈希已归档

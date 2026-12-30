@@ -6,7 +6,7 @@ Lonicera is a personal project for the OnePlus 13T, maintained in spare time. Ch
 
 ## Making a change
 
-1. Choose a target using [Branches and roadmap](docs/BRANCHES.md). Start fixes and conservative tuning from `dev`. Start new algorithms and experiments that may affect compatibility from `exp`. The `main` branch holds versions tested on the phone.
+1. Choose a target using [Branches and merging](docs/BRANCHES.md). Start fixes and conservative tuning from `dev`. Start new algorithms and experiments that may affect compatibility from `exp`. The `main` branch holds versions tested on the phone.
 2. Follow the [build guide](docs/BUILD.md) to set up a workspace with `scripts/sync.py` and `scripts/apply.py`. Edit and commit the source in that workspace.
 3. Run `python3 scripts/export.py WORKSPACE` to regenerate the patches and `manifest/patched.json`. Review the changes before submitting them. Update the kernel's `KSU_VERSION_FULL` for a new version. Export never approves new artifacts. Use the [development build record](docs/BUILD.md#development-rebuilds-and-release-identity) for test packages.
 4. Open a pull request against the chosen branch. When moving an experiment to `dev`, submit only the individual change you verified and its dependencies.
@@ -32,7 +32,7 @@ Remove serial numbers and personal data from logs. Keep keys and stock firmware 
 
 ### Source and build
 
-- [ ] The candidate follows [Branches and roadmap](docs/BRANCHES.md), with each change from `exp` retested on `dev`
+- [ ] The candidate follows the [Roadmap](docs/ROADMAP.md), with each change from `exp` retested on `dev`
 - [ ] Patches are up to date and the work tree is clean
 - [ ] `sync.py` and `apply.py` succeed in an empty directory
 - [ ] The build succeeds, and its log, `.config` and hashes are archived

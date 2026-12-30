@@ -45,7 +45,7 @@ F1.3fix 和 F1.3.2fix 需[自行构建和打包](docs/BUILD.zh.md)。[F1.3-Lite]
 |---|---|---|
 | [安装与兼容性](docs/INSTALL.zh.md) | [构建与打包](docs/BUILD.zh.md) | [更新日志](CHANGELOG.zh.md) |
 | [故障恢复](docs/RECOVERY.zh.md) | [技术架构与上游来源](docs/ARCHITECTURE.zh.md) | [安全说明](SECURITY.zh.md) |
-| [测试与验证](docs/TESTING.zh.md) | [分支与开发路线](docs/BRANCHES.zh.md) | [许可说明](docs/LICENSING.zh.md) |
+| [测试与验证](docs/TESTING.zh.md) | [分支与合入](docs/BRANCHES.zh.md) · [开发路线](docs/ROADMAP.zh.md) | [许可说明](docs/LICENSING.zh.md) |
 | [已知问题](docs/INSTALL.zh.md#已知问题) | [贡献与维护](CONTRIBUTING.zh.md) | [发布检查清单](CONTRIBUTING.zh.md#发布检查清单) |
 
 ## 鸣谢与许可
