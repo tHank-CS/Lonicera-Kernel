@@ -8,7 +8,7 @@ Dates are build dates. This repository starts with F1.3. Earlier versions are li
 
 - Backported the SUSFS type table fix from F1.3fix to F1.3.2. Inline hooks, AutoFDO, both power settings and the kernel configuration are unchanged.
 - Temporary boot, AK3 installation and read-back passed on 17.0.2.300. The affected option was off during these checks. Testing with it enabled is still pending. See [Testing](docs/TESTING.md).
-- This is the initial shared baseline for `dev` and `exp`. See [Branches and roadmap](docs/BRANCHES.md).
+- This is the initial shared baseline for `dev` and `exp`. See [Branches and merging](docs/BRANCHES.md).
 
 ## F1.3fix — 2026-12-24 (stable line)
 

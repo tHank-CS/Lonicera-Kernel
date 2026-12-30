@@ -45,7 +45,7 @@ An unlocked bootloader is required. **For F1.3.2fix, we recommend only a tempora
 |---|---|---|
 | [Installation and compatibility](docs/INSTALL.md) | [Build and packaging](docs/BUILD.md) | [Changelog](CHANGELOG.md) |
 | [Recovery](docs/RECOVERY.md) | [Architecture and upstream sources](docs/ARCHITECTURE.md) | [Security](SECURITY.md) |
-| [Testing](docs/TESTING.md) | [Branches and roadmap](docs/BRANCHES.md) | [Licensing](docs/LICENSING.md) |
+| [Testing](docs/TESTING.md) | [Branches and merging](docs/BRANCHES.md) · [Roadmap](docs/ROADMAP.md) | [Licensing](docs/LICENSING.md) |
 | [Known issues](docs/INSTALL.md#known-issues) | [Contributing and maintenance](CONTRIBUTING.md) | [Release checklist](CONTRIBUTING.md#release-checklist) |
 
 ## Credits and licensing

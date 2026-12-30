@@ -6,7 +6,7 @@
 
 The [upstream manifest](../manifest/upstream.json) pins the commits and source trees of 33 projects, including the kernel, build system, compilers and tools. Keeping Lonicera changes in separate patches makes each component easy to review and update.
 
-In the build workspace, `apply.py` creates local `lonicera` branches in `common` and `build/kernel`. For `main`, `dev` and `exp` in this repository, see [Branches and roadmap](BRANCHES.md).
+In the build workspace, `apply.py` creates local `lonicera` branches in `common` and `build/kernel`. For `main`, `dev` and `exp` in this repository, see [Branches and merging](BRANCHES.md).
 
 ```
 manifest/upstream.json --sync.py--> 33 pinned projects

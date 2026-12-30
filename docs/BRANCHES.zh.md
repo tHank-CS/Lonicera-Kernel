@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-2.0-only -->
-# 分支与开发路线
+# 分支与合入
 
-[English](BRANCHES.md)
+[English](BRANCHES.md) · [开发路线](ROADMAP.zh.md)
 
 | 分支 | 用途 | 适合的改动 |
 |---|---|---|
@@ -9,29 +9,11 @@
 | 🟡 `dev` | 保守开发，集成候选版本 | 保留原厂兼容性的调优、范围明确的上游修复、验证通过的实验成果 |
 | 🔴 `exp` | 实验 | 新算法、全局编译选项、整批内核升级和子系统替换。可能无法启动 |
 
-2026-12-26 引入第三个分支时，`main` 保留 F1.3fix。`dev` 在提交 `af1497a` 中把同一项 SUSFS 修复移植到 F1.3.2，形成 F1.3.2fix。更新文档后，从 `dev` 的同一提交建立 `exp`。首轮实验使用 [F1.3.2fix](../baseline/F1.3.2fix.json) 作为对照，验证范围见[测试记录](TESTING.zh.md)。
+2026-12-26 引入第三个分支时，`main` 保留 [F1.3fix](https://github.com/tHank-CS/Lonicera-Kernel/blob/bff4c192d7d08587b354ef988d0dc24aef7c5967/baseline/F1.3fix.json)。`dev` 在提交 `af1497a` 中把同一项 SUSFS 修复移植到 F1.3.2，形成 F1.3.2fix。更新文档后，从 `dev` 的同一提交建立 `exp`。首轮实验使用 [F1.3.2fix](https://github.com/tHank-CS/Lonicera-Kernel/blob/32705598881fc136e8e278e920811f6bd82b28ed/baseline/F1.3.2fix.json) 作为对照，验证范围见[开发版测试记录](https://github.com/tHank-CS/Lonicera-Kernel/blob/32705598881fc136e8e278e920811f6bd82b28ed/docs/TESTING.zh.md)。
 
 ## 如何选择分支
 
 按改动影响的范围选择。例如，评估已有的 TCP 拥塞控制算法走 `dev`，会修改 TCP 公共收发路径的 BBRv3 先走 `exp`。单项 Linux 上游修复可以进入 `dev`，需注明来源提交、适用版本和依赖。整批 LTS 升级和跨版本的子系统移植在 `exp` 单独验证。
-
-| 阶段 | 分支 | 研究结论与评估重点 |
-|---|---|---|
-| F1.3.3 · 网络研究 | 🟡 `dev` | 2026-12-27 已结项，不单独发版。F1.3.2fix 上的短试未证实 BBR 有可重复的收益。保留 CUBIC 默认值和厂商队列，暂缓开发独立网络模块 |
-| F1.3.4 · 存储 I/O 研究 | 🟡 `dev` | 2026-12-27 已结项，不单独发版。F1.3.2fix 上的 MQ-Deadline 随机读重复性测试没有有效配对。保留现有调度和预读设置，研究记录与测试工具留供 ADIOS 实验复用 |
-| F1.3.5 | 🟡 `dev` | 分别评估 VFS 缓存、MGLRU 工作集保护和换页预读，记录应用重载和内存压力 |
-| F1.3.6 | 🟡 `dev` | 排查无效唤醒，评估 CPU 空闲、定时器和工作队列的局部修复 |
-| F1.3.7 | 🟡 `dev` | 评估 F2FS 垃圾回收和原地更新参数，检查延迟、写入量和数据完整性 |
-| 首轮实验 | 🔴 `exp` | 将 ADIOS 作为可选 I/O 调度器，保留原厂默认值，在同一构建中切换对照 |
-| F1.4 候选 | 🔴 `exp` | 分别测试 ThinLTO 和 Oryon 专项编译，再测试组合。检查原厂模块和探针 |
-| F1.5 候选 | 🔴 `exp` | 单独评估 CAKE、PIE、FQ-PIE 和 BBRv3，复测已有 TCP 算法 |
-| 独立实验 | 🔴 `exp` | 压缩库和算法、内存回收、ZRAM 与 HybridSwap、CPU 调度及文件系统改造 |
-
-路线图中的编号用于跟踪评估。研究可以在没有内核改动时结项，保留原编号，后续阶段不重排。实际发布以通过验收的版本标签和发布记录为准。
-
-F1.3.3 未进行 FQ 与 FQ-CoDel 对照。网络切换仍列在 [F1.3.2fix 合入前的待测项](TESTING.zh.md#合入-main-前的待测项)中。
-
-F1.3.4 未切换到 Kyber、BFQ 或 `none`，也未进行后台并发写入对照。后续 ADIOS 实验需在同一实验构建上重测默认策略和候选调度器。
 
 ## 实验与合入
 
