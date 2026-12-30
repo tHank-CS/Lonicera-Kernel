@@ -7,7 +7,7 @@ Lonicera 是面向一加 13T 的个人项目，在业余时间维护。改动通
 
 ## 提交改动
 
-1. 按[分支与开发路线](docs/BRANCHES.zh.md)选择目标分支。常规修复和保守调优从 `dev` 开始，新算法及可能影响兼容性的实验从 `exp` 开始。`main` 保留实机验收通过的版本。
+1. 按[分支与合入](docs/BRANCHES.zh.md)选择目标分支。常规修复和保守调优从 `dev` 开始，新算法及可能影响兼容性的实验从 `exp` 开始。`main` 保留实机验收通过的版本。
 2. 按[构建指南](docs/BUILD.zh.md)用 `scripts/sync.py` 和 `scripts/apply.py` 建立工作区，在其中修改源码并提交。
 3. 运行 `python3 scripts/export.py WORKSPACE` 重新生成补丁和 `manifest/patched.json`，提交前核对差异。
 4. 向所选分支提交 Pull Request。将实验成果移入 `dev` 时，只提交已验证的单项改动和必要依赖。

@@ -7,7 +7,7 @@ Lonicera is a personal project for the OnePlus 13T, maintained in spare time. Ch
 
 ## Making a change
 
-1. Choose a target using [Branches and roadmap](docs/BRANCHES.md). Start fixes and conservative tuning from `dev`. Start new algorithms and experiments that may affect compatibility from `exp`. The `main` branch holds versions tested on the phone.
+1. Choose a target using [Branches and merging](docs/BRANCHES.md). Start fixes and conservative tuning from `dev`. Start new algorithms and experiments that may affect compatibility from `exp`. The `main` branch holds versions tested on the phone.
 2. Follow the [build guide](docs/BUILD.md) to set up a workspace with `scripts/sync.py` and `scripts/apply.py`. Edit and commit the source in that workspace.
 3. Run `python3 scripts/export.py WORKSPACE` to regenerate the patches and `manifest/patched.json`. Review the changes before submitting them.
 4. Open a pull request against the chosen branch. When moving an experiment to `dev`, submit only the individual change you verified and its dependencies.

@@ -7,7 +7,7 @@
 
 Lonicera 用[上游清单](../manifest/upstream.json)固定内核、构建系统、编译器和工具等 33 个工程的提交与源码树。项目改动单独保存在补丁中，便于逐项审查和更新。
 
-`apply.py` 在构建工作区的 `common` 和 `build/kernel` 两个工程中各创建一个本地 `lonicera` 分支。项目仓库的 `main`、`dev` 和 `exp` 见[分支与开发路线](BRANCHES.zh.md)。
+`apply.py` 在构建工作区的 `common` 和 `build/kernel` 两个工程中各创建一个本地 `lonicera` 分支。项目仓库的 `main`、`dev` 和 `exp` 见[分支与合入](BRANCHES.zh.md)。
 
 ```
 manifest/upstream.json --sync.py--> 33 个固定版本的工程
